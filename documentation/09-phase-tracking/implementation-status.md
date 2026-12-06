@@ -45,7 +45,7 @@
 |----|------|--------|--------------|--------------|-------------------|
 | 1.1 | Project overview, requirements & key decisions | **Done** (owner-reviewed 24-Nov-2026) | master-prompt.md | `00-project-overview/*` (7 docs), `02-system-design/design-decisions.md` (ADR-001 – 015), `09-phase-tracking/*`, `documentation/README.md` | None (OQ-01 – 22 resolved) |
 | 1.2 | Technology stack documentation | **Done** (06-Dec-2026) | 1.1 | `01-technology-stack/`: `technology-stack.md`, `technology-justification.md`, `development-environment.md`, `coding-conventions.md`; ADR-016 – 034 (Proposed) | OQ-23, OQ-24, OQ-25, OQ-26 |
-| 1.3 | Database design & data dictionary | Merged into module design steps | 1.1, 1.2 | `03-database-design/*`: ER diagram, schema, keys, indexes, normalisation, `data-dictionary.md`, sample data, SQL queries | OQ-23 (adjustment increases) |
+| 1.3 | Database design & data dictionary | Merged into module design steps | 1.1, 1.2 | `03-database-design/*`: ER diagram, schema, keys, indexes, normalisation, `data-dictionary.md`, sample data, SQL queries | – |
 | 1.4 | Business workflows | Merged into module design steps | 1.3 | `05-business-workflows/*`: 16 workflows with sequence diagrams and examples | – |
 | 1.5 | API documentation | Merged into module design steps | 1.3, 1.4 | `04-api-documentation/*`: endpoints per module with JSON examples, errors, roles | – |
 | 1.6 | System design (HLD/LLD) & diagrams | Merged into module design steps | 1.3–1.5 | `02-system-design/*`: HLD, LLD, 9 required Mermaid diagrams | – |
@@ -73,7 +73,7 @@ Rows are in **build order**: MVP-A first, then MVP-B, then post-MVP modules.
 | 3.3 | Product catalog & pricing | MVP-A (partial) | Not started | 3.2 | FR-ADM-04–08; FR-BR-01–04 (FR-ADM-07, FR-BR-03, 04 post-MVP) | – |
 | 3.4 | Inventory: batches & stock movement ledger | MVP-A | Not started | 3.3 | FR-BR-05, 06, 07 | – |
 | 3.5 | Inventory: FEFO allocation & concurrency | MVP-A | Not started | 3.4 | FR-BR-08, 09, 10 | – |
-| 3.6 | Inventory: adjustments, expiry job & alerts | MVP-A | Not started | 3.5 | FR-BR-11, 12, 13, 14, 34 | OQ-23 |
+| 3.6 | Inventory: adjustments, expiry job & alerts | MVP-A | Not started | 3.5 | FR-BR-11, 12, 13, 14, 34 | – |
 | 3.7 | Production management | MVP-A (partial) | Not started | 3.4 | FR-BR-15 (MVP-A), FR-BR-16 | – |
 | 3.8 | POS & billing (invoices, GST, credit notes) | MVP-A | Not started | 3.3, 3.5 | FR-BR-20, 21, 23, 24, 25 | – |
 | 3.12 | Discounts & near-expiry offers | MVP-A (POS) + MVP-B (online) | Not started | 3.6, 3.8 (MVP-A part); 3.9, 3.10 (MVP-B part) | FR-ADM-14; FR-BR-22, 27, 28 (MVP-A); FR-CUS-09 (MVP-B); FR-BR-26 (post-MVP) | – |
