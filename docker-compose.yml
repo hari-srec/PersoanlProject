@@ -6,7 +6,7 @@ name: bakeflow
 services:
   mysql:
     # Keep in sync with MYSQL_IMAGE in backend/src/test/java/com/bakeflow/support/TestcontainersConfiguration.java (TD-06).
-    image: mysql:8.4.11
+    image: mysql:26.7.0
     container_name: bakeflow-mysql
     restart: unless-stopped
     environment:
