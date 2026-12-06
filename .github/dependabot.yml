@@ -1,0 +1,46 @@
+# Weekly dependency update pull requests. The owner reviews and merges them; nothing merges automatically.
+# "cooldown" makes Dependabot wait 14 days after a release before proposing it (ADR-017).
+# Security updates ignore the cooldown, which matches the ADR-017 security exception.
+# Not covered: the Testcontainers image tag in TestcontainersConfiguration.java (update it with docker-compose.yml).
+
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14

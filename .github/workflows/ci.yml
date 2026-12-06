@@ -1,0 +1,105 @@
+# Continuous integration (ADR-024): every push and pull request must pass the backend and frontend checks.
+# Actions are pinned to full version tags released at least 14 days earlier (ADR-017).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Java 21, Maven verify)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Temurin JDK 21 with Maven cache
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # Unit tests (surefire), integration tests with Testcontainers MySQL (failsafe; the runner's Docker),
+      # Spring Modulith and ArchUnit checks, Spotless formatting check and the JaCoCo report.
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      # When the build stops early, "verify" never reaches the JaCoCo report goal. Build the reports from
+      # the coverage data that was collected before the failure.
+      - name: Generate JaCoCo reports after a failure
+        if: failure()
+        run: ./mvnw -B -ntp -q jacoco:report jacoco:report-integration || true
+
+      - name: Upload test and coverage reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-reports
+          path: |
+            backend/target/surefire-reports/
+            backend/target/failsafe-reports/
+            backend/target/site/jacoco/
+            backend/target/site/jacoco-it/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Frontend (Node from .nvmrc, lint, test, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      # .npmrc sets engine-strict=true and package.json requires Node 26, so the version must come from .nvmrc.
+      - name: Set up Node from .nvmrc with npm cache
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies (exactly as locked)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: frontend-reports
+          path: frontend/reports/
+          if-no-files-found: ignore
+          retention-days: 14
