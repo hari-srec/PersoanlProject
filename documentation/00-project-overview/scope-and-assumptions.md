@@ -192,14 +192,14 @@ An assumption is something we treat as true without proof. Items marked **Confir
 | OQ-21 | Split BRANCH_STAFF into CASHIER and BAKER? | Resolved | **Not in the MVP.** | AS-22 |
 | OQ-22 | Pessimistic lock **and** `@Version` on batches | Resolved | **Keep both.** Pessimistic locks for quantity changes, `@Version` for other batch updates. | ADR-008 |
 
-### 5.2 Open (raised in step 1.2)
+### 5.2 Raised in step 1.2
 
 | ID | Question | Recommended answer | Affects |
 |----|----------|--------------------|---------|
-| OQ-23 | Your OQ-13 decision covers stock **decreases**. Should **increases** above 5 units or ₹500 also need manager approval? | **Yes, use the same thresholds.** Unapproved large increases could hide theft (for example inflating stock before recording a "sale" that never happened) and distort stock accuracy. | AS-54, FR-BR-11 |
-| OQ-24 | The brief specifies **Java 21**. **Java 25** has been an LTS release since September 2025 and is supported by Spring Boot 4. Stay on 21? | **Stay on Java 21 for now**, as specified. Re-evaluate at Phase 5 (Java 25 brings performance gains but no feature BakeFlow needs). | [ADR-016](../02-system-design/design-decisions.md#adr-016--spring-boot-41x-on-java-21-lts) |
-| OQ-25 | **Spring Boot 4.1.x** (mature, latest patch 4.1.3) or **4.2.0** (released 19-Nov-2026, five days ago)? | **4.1.x now**, upgrade to 4.2.x before Phase 5 once springdoc-openapi and Spring Modulith publish releases confirmed for 4.2. | ADR-016 |
-| OQ-26 | Is your Mac **personal** or **company-managed**? Docker Desktop is free for personal use but needs a paid subscription for commercial use in larger organizations. | Personal Mac: **Docker Desktop**. Company-managed Mac: **Colima** (free, open source), or check your company's Docker licence. | [development-environment.md](../01-technology-stack/development-environment.md) |
+| OQ-23 | Your OQ-13 decision covers stock **decreases**. Should **increases** above 5 units or ₹500 also need manager approval? | **Open.** **Yes, use the same thresholds.** Unapproved large increases could hide theft (for example inflating stock before recording a "sale" that never happened) and distort stock accuracy. | AS-54, FR-BR-11 |
+| OQ-24 | The brief specifies **Java 21**. **Java 25** has been an LTS release since September 2025 and is supported by Spring Boot 4. Stay on 21? | **Resolved (06-Dec-2026): Java 21.** **Stay on Java 21 for now**, as specified. Re-evaluate at Phase 5 (Java 25 brings performance gains but no feature BakeFlow needs). | [ADR-016](../02-system-design/design-decisions.md#adr-016--spring-boot-41x-on-java-21-lts) |
+| OQ-25 | **Spring Boot 4.1.x** (mature, latest patch 4.1.3) or **4.2.0** (released 19-Nov-2026, five days ago)? | **Resolved (06-Dec-2026): Spring Boot 4.1.x (4.1.3).** **4.1.x now**, upgrade to 4.2.x before Phase 5 once springdoc-openapi and Spring Modulith publish releases confirmed for 4.2. | ADR-016 |
+| OQ-26 | Is your Mac **personal** or **company-managed**? Docker Desktop is free for personal use but needs a paid subscription for commercial use in larger organizations. | **Resolved (06-Dec-2026): Colima** (owner\'s choice). Personal Mac: **Docker Desktop**. Company-managed Mac: **Colima** (free, open source), or check your company's Docker licence. | [development-environment.md](../01-technology-stack/development-environment.md) |
 
 ---
 

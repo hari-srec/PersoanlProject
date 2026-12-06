@@ -1,6 +1,6 @@
 # BakeFlow – Architecture Decision Records (ADR Log)
 
-> **Steps:** 1.1 (ADR-001 – 015, Accepted) · 1.2 (ADR-016 – 034, Proposed until owner review) · **Source:** Phase 1.1 prompt, [master-prompt.md](../master-prompt.md) Appendix C
+> **Steps:** 1.1 (ADR-001 – 015, Accepted) · 1.2 (ADR-016 – 034, Accepted 06-Dec-2026 with the Phase 2 plan) · **Source:** Phase 1.1 prompt, [master-prompt.md](../master-prompt.md) Appendix C
 
 ## Table of Contents
 
@@ -73,25 +73,25 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-013 | Expiry validated at allocation time | Accepted | BR-05 | – |
 | ADR-014 | Discounts stored separately | Accepted | BR-07 | – |
 | ADR-015 | Append-only stock movement ledger | Accepted | BR-08, NFR-22 | – |
-| ADR-016 | Spring Boot 4.1.x on Java 21 LTS | Proposed | NFR-16, NFR-44 | OQ-24, OQ-25 |
-| ADR-017 | Dependency version policy | Proposed | NFR-16, NFR-44 | – |
-| ADR-018 | Maven with the Maven Wrapper | Proposed | NFR-44 | – |
-| ADR-019 | MySQL 8.4 LTS | Proposed | NFR-09, NFR-21 | – |
-| ADR-020 | Package-by-module structure enforced by Spring Modulith and ArchUnit | Proposed | NFR-42 | – |
-| ADR-021 | No Lombok; Java records for DTOs | Proposed | NFR-41 | – |
-| ADR-022 | MapStruct for DTO mapping | Proposed | NFR-38 | – |
-| ADR-023 | JWT with Spring Security Resource Server (Nimbus), not JJWT | Proposed | NFR-14, BR-14 | – |
-| ADR-024 | Token storage in the browser and same-origin deployment | Proposed | NFR-14, NFR-17 | – |
-| ADR-025 | ShedLock for scheduled jobs | Proposed | NFR-07, NFR-35 | – |
-| ADR-026 | Single React SPA built with Vite, not Next.js | Proposed | NFR-03, NFR-37 | – |
-| ADR-027 | Frontend data layer: TanStack Query, Axios, React Hook Form, Zod; no Redux | Proposed | NFR-36, NFR-37 | – |
-| ADR-028 | REST API conventions | Proposed | NFR-38, NFR-43, NFR-11 | – |
-| ADR-029 | Database naming conventions and Flyway versioning | Proposed | NFR-21, NFR-23, NFR-25 | – |
-| ADR-030 | Redis for caching only, introduced in Phase 4 | Proposed | NFR-03, NFR-12 | – |
-| ADR-031 | File storage behind an interface; local disk first | Proposed | AS-34 | – |
-| ADR-032 | Invoice printing: browser print first, server PDF later | Proposed | NFR-40, FR-BR-24 | – |
-| ADR-033 | Email via Spring Mail; Mailpit in development | Proposed | AS-58, FR-CUS-03 | – |
-| ADR-034 | Razorpay integration through the official Java SDK behind PaymentGateway | Proposed | FR-CUS-14, NFR-18 | – |
+| ADR-016 | Spring Boot 4.1.x on Java 21 LTS | Accepted | NFR-16, NFR-44 | OQ-24, OQ-25 (resolved: Java 21, Boot 4.1) |
+| ADR-017 | Dependency version policy | Accepted | NFR-16, NFR-44 | – |
+| ADR-018 | Maven with the Maven Wrapper | Accepted | NFR-44 | – |
+| ADR-019 | MySQL 8.4 LTS | Accepted | NFR-09, NFR-21 | – |
+| ADR-020 | Package-by-module structure enforced by Spring Modulith and ArchUnit | Accepted | NFR-42 | – |
+| ADR-021 | No Lombok; Java records for DTOs | Accepted | NFR-41 | – |
+| ADR-022 | MapStruct for DTO mapping | Accepted | NFR-38 | – |
+| ADR-023 | JWT with Spring Security Resource Server (Nimbus), not JJWT | Accepted | NFR-14, BR-14 | – |
+| ADR-024 | Token storage in the browser and same-origin deployment | Accepted | NFR-14, NFR-17 | – |
+| ADR-025 | ShedLock for scheduled jobs | Accepted | NFR-07, NFR-35 | – |
+| ADR-026 | Single React SPA built with Vite, not Next.js | Accepted | NFR-03, NFR-37 | – |
+| ADR-027 | Frontend data layer: TanStack Query, Axios, React Hook Form, Zod; no Redux | Accepted | NFR-36, NFR-37 | – |
+| ADR-028 | REST API conventions | Accepted | NFR-38, NFR-43, NFR-11 | – |
+| ADR-029 | Database naming conventions and Flyway versioning | Accepted | NFR-21, NFR-23, NFR-25 | – |
+| ADR-030 | Redis for caching only, introduced in Phase 4 | Accepted | NFR-03, NFR-12 | – |
+| ADR-031 | File storage behind an interface; local disk first | Accepted | AS-34 | – |
+| ADR-032 | Invoice printing: browser print first, server PDF later | Accepted | NFR-40, FR-BR-24 | – |
+| ADR-033 | Email via Spring Mail; Mailpit in development | Accepted | AS-58, FR-CUS-03 | – |
+| ADR-034 | Razorpay integration through the official Java SDK behind PaymentGateway | Accepted | FR-CUS-14, NFR-18 | – |
 
 ---
 
@@ -317,7 +317,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-016 – Spring Boot 4.1.x on Java 21 LTS
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** The brief asks for Java 21 and Spring Boot. On 24-Nov-2026: Spring Boot **3.5.x open-source support ended on 30-Jun-2026** (last release 3.5.16); **4.1.3** is the latest 4.1 patch (20-Nov-2026); **4.2.0** was released on 19-Nov-2026. springdoc-openapi 3.x, Testcontainers 2.x, Flyway (with `spring-boot-starter-flyway` + `flyway-mysql`) and Spring Modulith 2.x all target Spring Boot 4.
 - **Decision:** Use **Spring Boot 4.1.x** (pin 4.1.3 or the latest 4.1 patch at Phase 2 start) on **Java 21 LTS** (Eclipse Temurin). Upgrade to 4.2.x before Phase 5, once springdoc-openapi and Spring Modulith confirm support.
 - **Alternatives considered:**
@@ -328,11 +328,11 @@ Where the architect has a concern about an accepted decision, it is written unde
   - ✅ Supported, modern baseline for the whole project.
   - ⚠️ Many tutorials still show Spring Boot 3 code (for example `com.fasterxml.jackson` imports, `RestTemplate`), so learning material must be checked against version 4.
   - ⚠️ MapStruct and ShedLock compatibility must be confirmed in a Phase 2 spike.
-  - ⚠️ Open: 4.1 vs 4.2 (OQ-25) and Java 21 vs 25 (OQ-24).
+  - ✅ Resolved: Java 21 (OQ-24) and Spring Boot 4.1.x now, 4.2.x before Phase 5 (OQ-25).
 
 ## ADR-017 – Dependency version policy
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Unpinned versions make builds unrepeatable. Brand-new releases sometimes have bugs or, in rare supply-chain attacks, malicious code.
 - **Decision:** Pin exact versions (Maven explicit versions; npm `save-exact` plus a committed lock file). Let the Spring Boot BOM manage the libraries it covers; override only with a documented reason. Adopt the latest stable release that has full ecosystem compatibility. Wait 14 days before adopting new releases, except for security fixes. Dependabot opens weekly update PRs. Use LTS runtimes (Java, Node, MySQL). Record each verification date in [technology-stack.md](../01-technology-stack/technology-stack.md#5-version-policy).
 - **Alternatives considered:** *version ranges or `latest`* (unrepeatable); *never upgrading* (security risk).
@@ -340,7 +340,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-018 – Maven with the Maven Wrapper
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** The brief specifies Maven. Different Maven versions on different machines cause "works on my machine" problems.
 - **Decision:** Use Maven, always run through the **Maven Wrapper** (`./mvnw`) committed to the repository. No global Maven installation is required.
 - **Alternatives considered:** *globally installed Maven* (version drift); *Gradle* (faster and flexible, but not required and less readable for learning).
@@ -348,7 +348,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-019 – MySQL 8.4 LTS
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** The brief requires MySQL 8. **MySQL 8.0 reached end of life on 30-Apr-2026.** MySQL 8.4 is the current Long-Term Support line; 9.x releases are short-lived "Innovation" releases.
 - **Decision:** Use **MySQL 8.4 LTS** (Docker image `mysql:8.4`), InnoDB, `utf8mb4` / `utf8mb4_0900_ai_ci`.
 - **Alternatives considered:** *8.0* (end of life); *9.x Innovation* (short support windows); *PostgreSQL* (not requested).
@@ -356,7 +356,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-020 – Package-by-module structure enforced by Spring Modulith and ArchUnit
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** ADR-001 chose a modular monolith. Without automatic checks, module boundaries erode (NFR-42).
 - **Decision:** One top-level package per module (`com.bakeflow.<module>`), with sub-packages `api`, `application`, `domain`, `infrastructure`. The **module root package is the published interface** for other modules (facade interfaces, records, events); all sub-packages are internal. **Spring Modulith** verifies module boundaries and cycles in a test; **ArchUnit** enforces layer rules inside modules. Full rules in [coding-conventions.md §2](../01-technology-stack/coding-conventions.md#2-java-backend-structure).
 - **Alternatives considered:** *package-by-layer* (`controllers`, `services`, … across the whole app: boundaries invisible); *Maven multi-module* (hard boundaries, but more build ceremony for one developer); *ArchUnit only*.
@@ -364,7 +364,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-021 – No Lombok; Java records for DTOs
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Lombok reduces boilerplate, but works by hooking into compiler internals. Its `@Data` and `@EqualsAndHashCode` are risky on JPA entities. Problems with Lombok on Spring Boot 4 projects have been reported.
 - **Decision:** **Do not use Lombok.** Request and response DTOs, events and value objects are **Java records**. Entities have explicit (IDE-generated) getters and only the setters or business methods they need.
 - **Alternatives considered:** *Lombok everywhere*; *Lombok for entities only*.
@@ -372,7 +372,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-022 – MapStruct for DTO mapping
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Entities must never be returned from the API, so entity-to-DTO mapping is needed throughout.
 - **Decision:** Use **MapStruct 1.6.x** (compile-time generated mappers, Spring component model), configured so that **unmapped target properties are compile errors**. Mappers live in each module's `application` package.
 - **Alternatives considered:** *hand-written mappers* (no dependency, repetitive); *ModelMapper* (reflection-based, runtime errors).
@@ -380,7 +380,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-023 – JWT with Spring Security Resource Server (Nimbus), not JJWT
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** The brief requires JWT. BakeFlow both issues and validates its own tokens.
 - **Decision:** Use **Spring Security's OAuth2 Resource Server** support and its **Nimbus JOSE + JWT** encoder and decoder (`NimbusJwtEncoder`, `NimbusJwtDecoder`) for issuing and validating tokens. Sign with **HS256** and a secret of at least 256 bits from an environment variable. Claims: subject (user ID), principal type (`STAFF`/`CUSTOMER`, ADR-009), organization ID, roles, issued-at and expiry. Branch assignments are **looked up server-side**, not trusted from the token (BR-14).
 - **Alternatives considered:**
@@ -391,7 +391,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-024 – Token storage in the browser and same-origin deployment
 
-- **Status:** Proposed (step 1.2; security details elaborated in step 1.7)
+- **Status:** Accepted (step 1.2; security details elaborated in step 1.7; accepted 06-Dec-2026)
 - **Context:** Where the SPA keeps tokens decides exposure to XSS (script injection) and CSRF (forged cross-site requests).
 - **Decision:** The **access token** (15 minutes) is held **in memory only** (JavaScript variable or React context) and sent in the `Authorization` header. The **refresh token** is an opaque random value in an **HttpOnly, Secure, SameSite=Strict cookie** scoped to the refresh endpoint path; it is stored **hashed** in MySQL and rotated on every use. The SPA and API are served from the **same origin** (Vite dev proxy locally, a reverse proxy in production), so normal operation needs no CORS. CORS stays configured with an explicit, empty-by-default allow-list.
 - **Alternatives considered:** *tokens in `localStorage`* (readable by any injected script); *everything in cookies with server sessions* (stateful, needs CSRF tokens on all writes).
@@ -399,7 +399,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-025 – ShedLock for scheduled jobs
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Scheduled jobs (batch expiry, reservation release, no-show cancellation, nightly reconciliation) must not run twice at the same time once more than one backend instance is running (NFR-35).
 - **Decision:** Use **ShedLock** with its JDBC lock provider (a `shedlock` table in MySQL) on every `@Scheduled` job, from module 3.6 onward. Jobs are also written to be **idempotent**, so a repeated run causes no harm.
 - **Alternatives considered:** *no locking* (fine for one instance, unsafe later); *Quartz clustered scheduler* (heavier); *database advisory locks written by hand*.
@@ -407,7 +407,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-026 – Single React SPA built with Vite, not Next.js
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Three user areas (customer, branch, admin). Most screens are behind a login; public pages are a branch catalog.
 - **Decision:** **One** React + TypeScript SPA built with **Vite**, with three **lazy-loaded route areas** (`/shop`, `/branch`, `/admin`), so staff code is not downloaded by customers and the other way round. It is deployed as static files behind the reverse proxy.
 - **Alternatives considered:** *Next.js* (SSR and SEO, but adds a Node server and a second logic layer); *three separate SPAs* (stronger isolation, triple builds).
@@ -415,7 +415,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-027 – Frontend data layer: TanStack Query, Axios, React Hook Form, Zod; no Redux
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Most frontend state is server data; forms are central (POS, stock receipt, admin).
 - **Decision:** **TanStack Query** for all server state; **Axios** as the single HTTP client with interceptors (token, correlation ID, refresh, error conversion); **React Hook Form + Zod** for forms and validation; React context for the little global client state (current user, selected branch). **No Redux.**
 - **Alternatives considered:** *Redux Toolkit / RTK Query*; *SWR*; *Formik + Yup*; *fetch without a library*.
@@ -423,7 +423,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-028 – REST API conventions
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Consistent APIs are easier to use, document and test. Step 1.5 needs fixed rules.
 - **Decision:** `/api/v1` prefix; plural `kebab-case` resources; branch-scoped URLs `/api/v1/branches/{branchId}/…` with server-side verification; organization taken from the token, never the URL; `camelCase` JSON; **money as decimal strings**; ISO-8601 **UTC** timestamps; `YYYY-MM-DD` business dates; zero-based pagination with a fixed page envelope; **RFC 9457 Problem Details** errors extended with `code`, `traceId` and `errors`; `Idempotency-Key` header; **404 for resources of another organization** (no existence leak). Full rules in [coding-conventions.md §5](../01-technology-stack/coding-conventions.md#5-rest-api-conventions).
 - **Alternatives considered:** *money as JSON numbers* (risk of binary floating-point rounding in JavaScript); *custom error envelope* (non-standard); *GraphQL* (more flexible queries, more complexity).
@@ -431,7 +431,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-029 – Database naming conventions and Flyway versioning
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Step 1.3 needs fixed naming and type rules. The MVP build order (MVP-A modules 3.12 and 3.16 before MVP-B modules 3.9–3.11) breaks any migration numbering tied to module numbers.
 - **Decision:** Singular `snake_case` tables; `id BIGINT` primary keys; `<table>_id` foreign keys; constraint prefixes `pk_` (documentation only, since MySQL names primary keys `PRIMARY`), `fk_`, `uk_`, `idx_`, `ck_`; standard columns `created_at`, `created_by`, `updated_at`, `updated_by`, `version`, with append-only tables keeping only the `created_*` columns; `DECIMAL(12,2)` money; `DATETIME(6)` UTC timestamps; `VARCHAR(30)` status values enforced by check constraints (no MySQL `ENUM`). Flyway files are named **`V<yyyyMMddHHmm>__<module>_<description>.sql`**. Full rules in [coding-conventions.md §4](../01-technology-stack/coding-conventions.md#4-database-conventions).
 - **Alternatives considered:** *plural table names*; *sequential migration numbers* (collide on parallel branches); *module-number versions* (out-of-order failures); *MySQL `ENUM`* (alters the table to change, sorts by position).
@@ -439,15 +439,16 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-030 – Redis for caching only, introduced in Phase 4
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** The brief lists Redis. Stock correctness depends on transactions and row locks (ADR-008), which Redis cannot provide together with MySQL data.
 - **Decision:** Introduce **Redis 8** in **Phase 4** through Spring's cache abstraction and Spring Data Redis, for catalog and availability-display caching (and optionally idempotency look-ups and rate-limit counters). Redis is **never** the source of truth for stock, reservations, invoices, payments or orders, and never used for stock locks. The application must work, more slowly, if Redis is down (NFR-12).
 - **Alternatives considered:** *Redis from Phase 2* (complexity before it is needed); *Caffeine in-process cache* (simpler, but not shared across instances; may be used for small reference data); *Valkey* (BSD-licensed drop-in alternative to Redis).
+- **Amendment (06-Dec-2026, Phase 2 plan C3):** the Redis **container** (host port 6380) is added to Docker Compose in Phase 2 so the local environment is complete. The backend gets **no Redis dependency** (Spring Data Redis) until Phase 4, so application start-up and health never depend on Redis (NFR-12).
 - **Consequences:** ✅ Simpler MVP; a clear rule for what may be cached. ⚠️ Cache invalidation rules must be defined in Phase 4.
 
 ## ADR-031 – File storage behind an interface; local disk first
 
-- **Status:** Proposed (step 1.2; resolves AS-34)
+- **Status:** Accepted (step 1.2; resolves AS-34; accepted 06-Dec-2026)
 - **Context:** Product images must not be stored in the database (AS-34). Hosting is not chosen yet (step 1.7).
 - **Decision:** A `FileStorage` interface in `shared` with a **local-disk implementation** (a Docker volume) for development and MVP, and an **S3-compatible implementation** (AWS S3, Cloudflare R2, or MinIO for local testing) added when hosting is chosen. The database stores only the file key and metadata. Uploads are validated (image types only, size limit, re-encoded or checked).
 - **Alternatives considered:** *images in MySQL BLOBs* (bloats backups); *S3 from day one* (cloud account needed early).
@@ -455,7 +456,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-032 – Invoice printing: browser print first, server PDF later
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Counter staff need printed invoices on 80 mm thermal printers or A4 (NFR-40). Customers may later download PDF invoices (FR-CUS-25, post-MVP).
 - **Decision:** **MVP:** invoices are HTML views with **print CSS** for 80 mm and A4, printed with the browser's print dialog (the thermal printer is installed as a system printer). **Post-MVP:** server-side PDFs rendered from the same HTML template with **OpenHTMLtoPDF**.
 - **Alternatives considered:** *iText* (AGPL or commercial licence); *JasperReports* (heavy designer tooling); *ESC/POS direct printer commands* (fast, but needs a local agent or WebUSB); *client-side PDF libraries* (inconsistent output).
@@ -463,7 +464,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-033 – Email via Spring Mail; Mailpit in development
 
-- **Status:** Proposed (step 1.2)
+- **Status:** Accepted (step 1.2; accepted 06-Dec-2026)
 - **Context:** Password reset is in MVP-B (AS-58); notifications come later (3.15). Development must never send real emails.
 - **Decision:** Use **Spring Mail** (SMTP) behind a small `EmailSender` interface. In development and tests, emails go to **Mailpit** (SMTP on port 1025, web inbox on port 8025). The production SMTP provider is chosen in step 1.7. Emails are sent **after** the transaction commits (transactional event listener), never inside stock-locking transactions.
 - **Alternatives considered:** *a provider's HTTP API SDK directly* (ties code to one vendor); *MailHog* (unmaintained; Mailpit is its active successor).
@@ -471,7 +472,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-034 – Razorpay integration through the official Java SDK behind PaymentGateway
 
-- **Status:** Proposed (step 1.2; extends ADR-007)
+- **Status:** Accepted (step 1.2; extends ADR-007; accepted 06-Dec-2026)
 - **Context:** ADR-007 chose Razorpay. We need order creation, payment signature verification, webhook signature verification and refunds.
 - **Decision:** Use the official **`razorpay-java`** SDK, wrapped by BakeFlow's `PaymentGateway` interface in the `payment` module. Signatures are verified with the SDK's utilities. In tests, Razorpay's HTTP API is replaced by **WireMock**. Keys come from environment variables (test keys in development).
 - **Alternatives considered:** *calling the REST API with `RestClient`* (full control, more code); *a third-party wrapper library*.

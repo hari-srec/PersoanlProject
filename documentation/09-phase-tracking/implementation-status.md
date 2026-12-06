@@ -1,6 +1,6 @@
 # BakeFlow – Implementation Status
 
-> **Last updated:** 24-Nov-2026 (step 1.2) · **Owner:** project owner marks steps **Done** after review
+> **Last updated:** 06-Dec-2026 (Phase 2 start) · **Owner:** project owner marks steps **Done** after review
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@
 
 | Phase | Status | Progress |
 |-------|--------|----------|
-| Phase 1 – Documentation | In progress | 1 / 8 steps done (1.1); 1.2 in progress |
+| Phase 1 – Documentation | **Done** | 1.1 and 1.2 done; 1.3–1.8 merged into module design steps |
 | Phase 2 – Tech stack & project setup | Not started | – |
 | Phase 3 – Module implementation | Not started | 0 / 18 modules |
 | Phase 4 – Advanced engineering | Not started | – |
@@ -39,16 +39,18 @@
 
 ## 3. Phase 1 – Documentation
 
+**Change of plan (06-Dec-2026):** the separate documentation steps 1.3–1.8 are replaced by **just-in-time design**. Every Phase 3 module begins with a **DESIGN step** that adds the module's tables to `03-database-design/data-dictionary.md`, its endpoints to `04-api-documentation/` and its workflows to `05-business-workflows/`. The owner reviews the design before any code is written. Cross-cutting documents (system design, security, testing, deployment) grow with each module. A full consistency review happens when MVP-A is complete.
+
 | ID | Name | Status | Dependencies | Deliverables | Pending decisions |
 |----|------|--------|--------------|--------------|-------------------|
 | 1.1 | Project overview, requirements & key decisions | **Done** (owner-reviewed 24-Nov-2026) | master-prompt.md | `00-project-overview/*` (7 docs), `02-system-design/design-decisions.md` (ADR-001 – 015), `09-phase-tracking/*`, `documentation/README.md` | None (OQ-01 – 22 resolved) |
-| 1.2 | Technology stack documentation | **In progress** | 1.1 | `01-technology-stack/`: `technology-stack.md`, `technology-justification.md`, `development-environment.md`, `coding-conventions.md`; ADR-016 – 034 (Proposed) | OQ-23, OQ-24, OQ-25, OQ-26 |
-| 1.3 | Database design & data dictionary | Not started | 1.1, 1.2 | `03-database-design/*`: ER diagram, schema, keys, indexes, normalisation, `data-dictionary.md`, sample data, SQL queries | OQ-23 (adjustment increases) |
-| 1.4 | Business workflows | Not started | 1.3 | `05-business-workflows/*`: 16 workflows with sequence diagrams and examples | – |
-| 1.5 | API documentation | Not started | 1.3, 1.4 | `04-api-documentation/*`: endpoints per module with JSON examples, errors, roles | – |
-| 1.6 | System design (HLD/LLD) & diagrams | Not started | 1.3–1.5 | `02-system-design/*`: HLD, LLD, 9 required Mermaid diagrams | – |
-| 1.7 | Security, testing & deployment documentation | Not started | 1.5, 1.6 | `06-security/*` (incl. permission matrix), `07-testing/*`, `08-deployment/*` | Hosting platform, production SMTP provider |
-| 1.8 | Consistency review & completion report | Not started | 1.1–1.7 | Cross-document review, Phase 1 completion report | All remaining OQs |
+| 1.2 | Technology stack documentation | **Done** (06-Dec-2026) | 1.1 | `01-technology-stack/`: `technology-stack.md`, `technology-justification.md`, `development-environment.md`, `coding-conventions.md`; ADR-016 – 034 (Proposed) | OQ-23, OQ-24, OQ-25, OQ-26 |
+| 1.3 | Database design & data dictionary | Merged into module design steps | 1.1, 1.2 | `03-database-design/*`: ER diagram, schema, keys, indexes, normalisation, `data-dictionary.md`, sample data, SQL queries | OQ-23 (adjustment increases) |
+| 1.4 | Business workflows | Merged into module design steps | 1.3 | `05-business-workflows/*`: 16 workflows with sequence diagrams and examples | – |
+| 1.5 | API documentation | Merged into module design steps | 1.3, 1.4 | `04-api-documentation/*`: endpoints per module with JSON examples, errors, roles | – |
+| 1.6 | System design (HLD/LLD) & diagrams | Merged into module design steps | 1.3–1.5 | `02-system-design/*`: HLD, LLD, 9 required Mermaid diagrams | – |
+| 1.7 | Security, testing & deployment documentation | Merged into module design steps | 1.5, 1.6 | `06-security/*` (incl. permission matrix), `07-testing/*`, `08-deployment/*` | Hosting platform, production SMTP provider |
+| 1.8 | Consistency review & completion report | Merged into module design steps | 1.1–1.7 | Cross-document review, Phase 1 completion report | All remaining OQs |
 
 ---
 
@@ -102,4 +104,5 @@ Rows are in **build order**: MVP-A first, then MVP-B, then post-MVP modules.
 |------|------|--------|
 | 24-Nov-2026 | 1.1 | File created. 1.1 marked In progress, pending owner review. |
 | 24-Nov-2026 | 1.1 | **Owner review applied; 1.1 marked Done.** Changes: (1) OQ-01 – OQ-22 marked Resolved with final answers and moved into documents as assumptions AS-48 – AS-58 or updates to existing AS items, FRs and ADRs. (2) OQ-01: GST rates stored per HSN code with effective dates (ADR-006, AS-05, FR-ADM-06). (3) OQ-02: ADR-010 format changed to `ANN/2627/000123`, credit-note series `ANNC/2627/00012`, with the 16-character GST reason. (4) OQ-04: no-show refund policy made a configurable organization setting (AS-32, FR-ADM-16). (5) OQ-13 changed: decreases need approval only above 5 units / ₹500, no self-approval, all adjustments audited (AS-54, FR-BR-11); OQ-23 raised for increases. (6) SG-08 accepted; other SGs Proposed – pending owner review. (7) Every MVP requirement labelled MVP-A or MVP-B; build order for both stages added to the roadmap; 3.12 split into POS (MVP-A) and online (MVP-B) parts; 3.16 basic reports depend only on 3.8 and 3.13. (8) Audit framework moved to Phase 2 (actor `system`), with 3.1 wiring the real user; 3.15 is viewing only. |
+| 06-Dec-2026 | 1.2 | **1.2 marked Done.** ADR-016 – 034 accepted with the Phase 2 plan. OQ-24, OQ-25, OQ-26 resolved. Plan change: steps 1.3–1.8 merged into per-module design steps; consistency review at MVP-A completion. |
 | 24-Nov-2026 | 1.2 | Step 1.2 started: technology stack, justification, development environment and coding conventions documents; ADR-016 – 034 added as Proposed; OQ-24 – OQ-26 raised. |

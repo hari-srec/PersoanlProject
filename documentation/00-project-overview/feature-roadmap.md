@@ -26,12 +26,12 @@
 |-------|---------------|------|-----------|
 | **1 – Documentation** | 1.1 | Project overview, requirements & key decisions | – |
 | | 1.2 | Technology stack documentation | – |
-| | 1.3 | Database design & data dictionary | – |
-| | 1.4 | Business workflows | – |
-| | 1.5 | API documentation | – |
-| | 1.6 | System design (HLD/LLD) & diagrams | – |
-| | 1.7 | Security, testing & deployment documentation | – |
-| | 1.8 | Consistency review & completion report | – |
+| | 1.3 | ~~Database design & data dictionary~~ – merged into module design steps | – |
+| | 1.4 | ~~Business workflows~~ – merged into module design steps | – |
+| | 1.5 | ~~API documentation~~ – merged into module design steps | – |
+| | 1.6 | ~~System design (HLD/LLD) & diagrams~~ – merged into module design steps | – |
+| | 1.7 | ~~Security, testing & deployment documentation~~ – merged into module design steps | – |
+| | 1.8 | ~~Consistency review & completion report~~ – merged into module design steps | – |
 | **2 – Tech stack & project setup** | 2 | Skeleton, Docker, Flyway, CI, cross-cutting foundations (incl. audit framework) | MVP-A |
 | **3 – Module implementation** | 3.1 | Authentication & authorization | MVP-A |
 | | 3.2 | Organization, branches & employees | MVP-A |
@@ -64,16 +64,18 @@
 
 **Goal:** A complete, consistent documentation package that acts as the single source of truth. No application code is written.
 
+**Change of plan (06-Dec-2026):** the separate documentation steps 1.3–1.8 are replaced by **just-in-time design**. Every Phase 3 module begins with a **DESIGN step** that adds the module's tables to `03-database-design/data-dictionary.md`, its endpoints to `04-api-documentation/` and its workflows to `05-business-workflows/`. The owner reviews the design before any code is written. Cross-cutting documents (system design, security, testing, deployment) grow with each module. A full consistency review happens when MVP-A is complete.
+
 | Step | Deliverables | Depends on |
 |------|--------------|------------|
 | 1.1 | Vision, BR, FR, NFR, roles, roadmap, scope & assumptions, ADR log, phase tracking, README | master-prompt.md |
 | 1.2 | Technology stack, reasons and alternatives, development environment setup, coding conventions, React ↔ Spring Boot ↔ MySQL communication | 1.1 |
-| 1.3 | ER diagram, schema, keys, constraints, indexes, normalisation, `data-dictionary.md`, sample data, key queries | 1.1, 1.2 |
-| 1.4 | The 16 business workflows from master-prompt §3.G, with sequence diagrams and examples | 1.3 |
-| 1.5 | API documentation for every module (endpoints, auth, JSON examples, errors) | 1.3, 1.4 |
-| 1.6 | HLD, LLD and the 9 required Mermaid diagrams | 1.3–1.5 |
-| 1.7 | Security (incl. detailed permission matrix), testing strategy, deployment documentation | 1.5, 1.6 |
-| 1.8 | Cross-document consistency review and Phase 1 completion report | 1.1–1.7 |
+| 1.3 | **Merged into module design steps.** Originally: ER diagram, schema, keys, constraints, indexes, normalisation, `data-dictionary.md`, sample data, key queries | – |
+| 1.4 | **Merged into module design steps.** Originally: The 16 business workflows from master-prompt §3.G, with sequence diagrams and examples | – |
+| 1.5 | **Merged into module design steps.** Originally: API documentation for every module (endpoints, auth, JSON examples, errors) | – |
+| 1.6 | **Merged into module design steps.** Originally: HLD, LLD and the 9 required Mermaid diagrams | – |
+| 1.7 | **Merged into module design steps.** Originally: Security (incl. detailed permission matrix), testing strategy, deployment documentation | – |
+| 1.8 | **Merged into module design steps.** Originally: Cross-document consistency review and Phase 1 completion report | – |
 
 ### Phase 2 – Tech stack & project setup
 
@@ -91,7 +93,7 @@
 
 ### Phase 3 – Module implementation
 
-18 business modules, detailed in section 3. Each module delivers its Flyway migrations, backend, APIs, frontend screens and tests. Modules are built in the **MVP-A order, then the MVP-B order** (section 4.3), not strictly by number.
+18 business modules, detailed in section 3. Each module **starts with a DESIGN step** (data dictionary entries, API documentation, workflows, reviewed by the owner before coding), then delivers its Flyway migrations, backend, APIs, frontend screens and tests. A full documentation consistency review happens when MVP-A is complete. Modules are built in the **MVP-A order, then the MVP-B order** (section 4.3), not strictly by number.
 
 ### Phase 4 – Advanced engineering
 

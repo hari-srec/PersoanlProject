@@ -49,11 +49,13 @@ The original brief is [master-prompt.md](master-prompt.md). It is **read-only in
 
 | Phase | Content |
 |-------|---------|
-| **1 – Documentation** | 1.1 Overview, requirements & key decisions · 1.2 Technology stack · 1.3 Database design & data dictionary · 1.4 Business workflows · 1.5 API documentation · 1.6 System design (HLD/LLD) & diagrams · 1.7 Security, testing & deployment · 1.8 Consistency review & completion report |
+| **1 – Documentation** | 1.1 Overview, requirements & key decisions · 1.2 Technology stack · ~~1.3–1.8~~ merged into per-module design steps (see note below) |
 | **2 – Tech stack & project setup** | Skeleton, Docker, Flyway, CI, audit framework |
 | **3 – Module implementation** | 3.1 Auth · 3.2 Organization, branches & employees · 3.3 Catalog & pricing · 3.4 Batches & ledger · 3.5 FEFO & concurrency · 3.6 Adjustments, expiry job & alerts · 3.7 Production · 3.8 POS & billing · 3.9 Customer accounts & browsing · 3.10 Cart, checkout, reservation & payment · 3.11 Orders & tracking · 3.12 Discounts & near-expiry offers · 3.13 Wastage · 3.14 Inter-branch transfer · 3.15 Notifications & audit trail · 3.16 Analytics & reports · 3.17 Forecasting · 3.18 Loyalty & reviews |
 | **4 – Advanced engineering** | Redis caching, async events, performance |
 | **5 – Hardening & deployment** | Security hardening, load tests, backups, production deployment |
+
+**Change of plan (06-Dec-2026):** the separate documentation steps 1.3–1.8 are replaced by **just-in-time design**. Every Phase 3 module begins with a **DESIGN step** that adds the module's tables to `03-database-design/data-dictionary.md`, its endpoints to `04-api-documentation/` and its workflows to `05-business-workflows/`. The owner reviews the design before any code is written. Cross-cutting documents (system design, security, testing, deployment) grow with each module. A full consistency review happens when MVP-A is complete.
 
 Details, MVP scope and dependencies: [feature-roadmap.md](00-project-overview/feature-roadmap.md).
 
@@ -102,15 +104,15 @@ Document names below are indicative. They are confirmed when each step starts.
 
 | Planned content | Folder | Status |
 |-----------------|--------|--------|
-| ER diagram, database schema, indexing, normalisation, sample data & queries | 03-database-design | Planned – created in step 1.3 |
-| Data dictionary (`data-dictionary.md`) | 03-database-design | Planned – created in step 1.3 |
-| Business workflows (16 processes with sequence diagrams) | 05-business-workflows | Planned – created in step 1.4 |
-| API documentation per module | 04-api-documentation | Planned – created in step 1.5 |
-| High-level design, low-level design and the 9 required diagrams | 02-system-design | Planned – created in step 1.6 |
-| Security documentation and detailed permission matrix | 06-security | Planned – created in step 1.7 |
-| Testing strategy and scenarios | 07-testing | Planned – created in step 1.7 |
-| Deployment documentation | 08-deployment | Planned – created in step 1.7 |
-| Phase 1 consistency review & completion report | 09-phase-tracking | Planned – created in step 1.8 |
+| ER diagram, database schema, indexing, normalisation, sample data & queries | 03-database-design | Planned – grows with each module's design step |
+| Data dictionary (`data-dictionary.md`) | 03-database-design | Planned – grows with each module's design step |
+| Business workflows (16 processes with sequence diagrams) | 05-business-workflows | Planned – grows with each module's design step |
+| API documentation per module | 04-api-documentation | Planned – grows with each module's design step |
+| High-level design, low-level design and the 9 required diagrams | 02-system-design | Planned – grows with each module |
+| Security documentation and detailed permission matrix | 06-security | Planned – grows with each module |
+| Testing strategy and scenarios | 07-testing | Planned – grows with each module |
+| Deployment documentation | 08-deployment | Planned – grows with each module |
+| Documentation consistency review | 09-phase-tracking | Planned – when MVP-A is complete |
 
 ## 6. ID Conventions
 
