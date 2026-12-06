@@ -1,0 +1,15 @@
+# Local development profile: Docker Compose MySQL on host port 3307 (see docker-compose.yml, .env.example).
+# Values can still be overridden by environment variables.
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/bakeflow}
+    username: ${DB_USERNAME:bakeflow}
+    password: ${DB_PASSWORD:bakeflow_dev_password}
+
+logging:
+  structured:
+    format:
+      console: ""                  # readable plain-text logs while developing
+  level:
+    com.bakeflow: DEBUG

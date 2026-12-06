@@ -1,0 +1,49 @@
+# Shared configuration for all environments.
+# Secrets and connection details come from environment variables only (no defaults here),
+# so the app fails fast if they are missing. The "dev" profile supplies local defaults.
+
+spring:
+  application:
+    name: bakeflow
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      pool-name: bakeflow-pool
+  jpa:
+    open-in-view: false            # no lazy loading in controllers (coding conventions §2.2)
+    hibernate:
+      ddl-auto: validate           # schema is owned by Flyway (ADR-003)
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC           # store instants in UTC (ADR-005)
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-migration-naming: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: ecs                 # JSON logs (NFR-45); the dev profile switches to plain text

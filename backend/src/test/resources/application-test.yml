@@ -1,0 +1,9 @@
+# Test profile. The datasource is supplied by Testcontainers (@ServiceConnection), so no URL is set here.
+
+logging:
+  structured:
+    format:
+      console: ""
+  level:
+    com.bakeflow: DEBUG
+    org.testcontainers: INFO
