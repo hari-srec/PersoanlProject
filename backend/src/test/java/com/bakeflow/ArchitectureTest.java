@@ -1,0 +1,67 @@
+package com.bakeflow;
+
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+import jakarta.persistence.Entity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Layer rules inside modules (coding conventions §2.2). Rules between modules are checked by ModularityTest. */
+@AnalyzeClasses(packages = "com.bakeflow", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule controllersDoNotUseRepositories = noClasses()
+            .that()
+            .areAnnotatedWith(RestController.class)
+            .should()
+            .dependOnClassesThat()
+            .areAssignableTo(org.springframework.data.repository.Repository.class)
+            .because("controllers call application services, never repositories");
+
+    @ArchTest
+    static final ArchRule domainDoesNotDependOnOuterLayersOrWeb = noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("..api..", "..application..", "..infrastructure..", "org.springframework.web..")
+            .because("the domain layer holds pure business logic");
+
+    @ArchTest
+    static final ArchRule transactionalMethodsOnlyInApplicationLayer = methods()
+            .that()
+            .areAnnotatedWith(Transactional.class)
+            .should()
+            .beDeclaredInClassesThat()
+            .resideInAPackage("..application..")
+            .because("transaction boundaries belong to application services");
+
+    @ArchTest
+    static final ArchRule transactionalClassesOnlyInApplicationLayer = classes()
+            .that()
+            .areAnnotatedWith(Transactional.class)
+            .should()
+            .resideInAPackage("..application..")
+            .allowEmptyShould(true)
+            .because("transaction boundaries belong to application services");
+
+    @ArchTest
+    static final ArchRule controllersNeverReturnEntities = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(RestController.class)
+            .and()
+            .arePublic()
+            .should()
+            .notHaveRawReturnType(describe("a JPA entity", (JavaClass c) -> c.isAnnotatedWith(Entity.class)))
+            .because("API responses are DTO records, never entities");
+}

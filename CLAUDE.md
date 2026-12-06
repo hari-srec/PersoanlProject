@@ -36,6 +36,7 @@ This file tells AI coding assistants (and humans) how to work on **BakeFlow**, a
 - Errors use RFC 9457 Problem Details with `code`, `traceId`, `errors`.
 - JSON: camelCase, money as strings (`"180.00"`), timestamps ISO-8601 UTC (`...Z`).
 - Audit: important changes are recorded through the `audit` module's `AuditRecorder`, inside the same transaction.
+- **Audit snapshots must never contain passwords, password hashes, tokens, OTPs, or full card/UPI payment details. Snapshot only the fields needed to explain the change.**
 
 ## 4. Local environment
 

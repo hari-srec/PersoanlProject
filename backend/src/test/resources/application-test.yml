@@ -7,3 +7,8 @@ logging:
   level:
     com.bakeflow: DEBUG
     org.testcontainers: INFO
+
+spring:
+  flyway:
+    # Production migrations plus test-only tables (test_widget for BaseEntity tests).
+    locations: classpath:db/migration,classpath:db/testmigration

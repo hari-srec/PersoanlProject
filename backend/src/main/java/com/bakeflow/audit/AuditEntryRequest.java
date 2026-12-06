@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
  *   <li>{@code action}: UPPER_SNAKE_CASE verb phrase, max 60 characters, for example {@code STOCK_ADJUSTMENT_APPROVED}.
  *   <li>{@code entityType}: UPPER_SNAKE_CASE, max 60 characters, for example {@code STOCK_ADJUSTMENT}.
  *   <li>{@code beforeState}/{@code afterState}: any object that serialises to JSON (typically a small record), or
- *       {@code null}. Do not include secrets such as password hashes or tokens.
+ *       {@code null}. <b>Audit snapshots must never contain passwords, password hashes, tokens, OTPs, or full
+ *       card/UPI payment details. Snapshot only the fields needed to explain the change.</b>
  * </ul>
  */
 public record AuditEntryRequest(
