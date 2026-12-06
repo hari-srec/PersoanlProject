@@ -2,22 +2,91 @@
 
 Multi-branch bakery management and online ordering platform: batch-level inventory with FEFO, production, POS billing with GST, expiry and wastage management, and a customer ordering website.
 
-> **Status:** Phase 2 (project setup) in progress. Full "run from a fresh clone" instructions are added at the end of Phase 2.
+[![CI](https://github.com/hari-srec/PersoanlProject/actions/workflows/ci.yml/badge.svg)](https://github.com/hari-srec/PersoanlProject/actions/workflows/ci.yml)
+
+> **Status:** Phase 2 (project setup) is complete: an empty but production-shaped skeleton with no business features yet. Progress: [implementation-status.md](documentation/09-phase-tracking/implementation-status.md).
 
 ## Repository layout
 
 | Path | Contents |
 |------|----------|
 | `documentation/` | Requirements, decisions, conventions – start at [documentation/README.md](documentation/README.md) |
-| `backend/` | Spring Boot 4 application (Java 21) – added in Phase 2 |
-| `frontend/` | React + TypeScript single-page application – added in Phase 2 |
-| `docker-compose.yml` | Local MySQL 8.4 (port 3307) and Redis 8 (port 6380) |
+| `backend/` | Spring Boot 4.1 application (Java 21, Maven Wrapper) |
+| `frontend/` | React 19 + TypeScript single-page application (Vite) |
+| `docker-compose.yml` | Local MySQL 8.4 (host port 3307) and Redis 8 (host port 6380) |
+| `.github/` | CI workflow and Dependabot configuration |
 | `CLAUDE.md` | Working rules for AI assistants and contributors |
 
-## Quick start (local services)
+## Prerequisites
+
+| Tool | Version | Check |
+|------|---------|-------|
+| JDK (Eclipse Temurin) | 21 | `java -version` |
+| Node.js | 26 (from `.nvmrc`) | `node -v` |
+| Docker with Compose v2 (Docker Desktop, Colima or OrbStack) | recent | `docker compose version` |
+
+Maven is **not** needed; the repository includes the Maven Wrapper (`./mvnw`). Full macOS setup, including Colima and Testcontainers settings: [development-environment.md](documentation/01-technology-stack/development-environment.md).
+
+## Run from a fresh clone
 
 ```bash
+git clone https://github.com/hari-srec/PersoanlProject.git bakeflow
+cd bakeflow
+
+# 1. Local services (MySQL 3307, Redis 6380)
 cp .env.example .env
 docker compose up -d
-docker compose ps        # both services should show "healthy"
+docker compose ps                       # wait until both show "healthy"
+
+# 2. Backend on http://localhost:8080 (Flyway creates the schema on first start)
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+# 3. Frontend on http://localhost:5173 (in a second terminal)
+cd frontend
+nvm use                                 # or: fnm use – reads .nvmrc (Node 26)
+npm ci
+npm run dev
 ```
+
+Open <http://localhost:5173>. The **System status** page calls the backend through the Vite proxy and shows the application version and server time.
+
+| URL | What it is |
+|-----|------------|
+| <http://localhost:5173> | React app (status page) |
+| <http://localhost:8080/api/v1/system/info> | Backend system information (JSON) |
+| <http://localhost:8080/actuator/health> | Health check (`"status":"UP"`, plus liveness/readiness groups) |
+| <http://localhost:8080/swagger-ui.html> | Swagger UI (OpenAPI) |
+
+## Tests and checks
+
+```bash
+# Backend: unit tests, integration tests (Testcontainers – Docker must be running),
+# Spring Modulith and ArchUnit checks, Spotless formatting check, JaCoCo report
+cd backend && ./mvnw -B verify
+./mvnw spotless:apply                   # fix formatting
+
+# Frontend
+cd frontend && npm run lint && npm run format:check && npm test && npm run build
+npm run format                          # fix formatting
+```
+
+GitHub Actions runs the same commands on every push and pull request.
+
+## Stopping and resetting
+
+```bash
+docker compose stop                     # stop services, keep data
+docker compose down -v                  # remove containers AND local data (fresh database next time)
+```
+
+## Troubleshooting (short list)
+
+| Problem | Fix |
+|---------|-----|
+| Image pull fails with `lookup … [::1]:53: connection refused` (Colima) | `colima restart` |
+| Port 3307 or 6380 already in use | Change `MYSQL_HOST_PORT` / `REDIS_HOST_PORT` in `.env` (and `DB_URL` for the backend) |
+| Testcontainers: "Could not find a valid Docker environment" | Docker is not running, or Colima needs the Testcontainers settings in [development-environment.md §2.7](documentation/01-technology-stack/development-environment.md#27-docker-colima) |
+| `npm ci` fails with `EBADENGINE` | Wrong Node version: run `nvm use` (Node 26 is required) |
+
+More: [development-environment.md §7](documentation/01-technology-stack/development-environment.md#7-common-problems-and-fixes).

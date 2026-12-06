@@ -1,6 +1,6 @@
 # BakeFlow – Coding Conventions
 
-> **Step:** 1.2 · **Status:** Draft for owner review · **Applies to:** all code from Phase 2 onward, and to the database design in step 1.3
+> **Step:** 1.2, updated at the end of Phase 2 (07-Dec-2026) · **Status:** Accepted (binding) · **Applies to:** all code from Phase 2 onward, and to every module's database design
 
 ## Table of Contents
 
@@ -37,8 +37,9 @@ The base package is `com.bakeflow`. Each business module is a **top-level packag
 
 | Package | Roadmap | Contents |
 |---------|---------|----------|
-| `com.bakeflow.shared` | 2 | Cross-cutting building blocks: money and time helpers, base exception, error codes, Problem Details handler, idempotency support, security context access. *Shared* type in Spring Modulith (usable by all) |
-| `com.bakeflow.audit` | 2, 3.15 | Audit framework (capture, actor resolution); audit viewing later |
+| `com.bakeflow.shared` | 2 | Cross-cutting building blocks: money and time helpers, base entity, base exception, error codes, Problem Details handler, correlation ID, security configuration and current-actor access (idempotency support follows in 3.8). Declared `@ApplicationModule(type = OPEN)`, so every module may use all of its types. No business logic |
+| `com.bakeflow.system` | 2 | Operational endpoints that are not business features (`GET /api/v1/system/info`) |
+| `com.bakeflow.audit` | 2, 3.15 | Audit framework: `AuditRecorder` (published interface) and `AuditEntryRequest`; audit viewing in 3.15 ([audit-framework.md](../02-system-design/audit-framework.md)) |
 | `com.bakeflow.auth` | 3.1 | Login, tokens, refresh, password hashing, roles and permissions |
 | `com.bakeflow.organization` | 3.2 | Organization, branch, staff user, branch assignment, settings |
 | `com.bakeflow.catalog` | 3.3 | Category, product, variant, HSN code and GST rates, prices, branch product availability |
@@ -100,12 +101,13 @@ com.bakeflow.inventory
 **Rules checked by tests:**
 
 - **Spring Modulith** (`ApplicationModules.verify()`): no access to another module's internal packages; no cyclic dependencies between modules.
-- **ArchUnit:**
-  - controllers do not use repositories;
+- **ArchUnit** (`ArchitectureTest`, five rules in Phase 2):
+  - controllers (`..api..`) do not use repositories (`..infrastructure.persistence..`);
   - `domain` does not depend on `api`, `application`, `infrastructure` or Spring Web;
-  - `@Transactional` appears only in `application`;
-  - entities are never returned from controllers;
-  - no class in `api` is called by another layer except `api.dto` records.
+  - `@Transactional` methods exist only in `application`;
+  - `@Transactional` classes exist only in `application`;
+  - controller methods never return JPA entities (`@Entity` classes), directly or inside `ResponseEntity`.
+- Planned rule, added when the first module with DTOs exists: no class outside `api` uses `api` classes except `api.dto` records.
 
 **Why services return response DTOs:** mapping happens inside the transaction, so lazy-loaded data is available and Open Session in View can stay disabled (see [technology-justification.md §4.3](technology-justification.md#43-what-happens-in-one-transactional-request)). This is a pragmatic choice that avoids a third set of DTO classes.
 
@@ -146,13 +148,15 @@ Methods: verbs in camelCase (`allocateStock`, `issueInvoice`). Booleans: `isX`, 
 | Transactions | `@Transactional` on public `application` service methods only; `readOnly = true` for queries; no external HTTP calls inside stock-locking transactions (NFR-28) |
 | Money | `BigDecimal`, scale 2, `RoundingMode.HALF_UP`; never `double`/`float`; compare with `compareTo`, not `equals` (ADR-004) |
 | Time | `Instant` for timestamps (UTC); `LocalDate` for IST business dates; zone constant `ZoneId.of("Asia/Kolkata")` in `shared`; never `java.util.Date` or `LocalDateTime` for stored instants (ADR-005). Use an injectable `Clock` so tests can control time |
-| Null handling | Return `Optional` only from look-up methods; never pass `Optional` as a parameter; mark packages `@NullMarked` (JSpecify, supported by Spring Boot 4) |
+| Null handling | Return `Optional` only from look-up methods; never pass `Optional` as a parameter; mark packages `@NullMarked` (JSpecify, supported by Spring Boot 4) – **not yet applied in the Phase 2 code; introduced from module 3.1 (TD-10)** |
 | Enums in JPA | `@Enumerated(EnumType.STRING)` always, never ordinal |
 | Entities | `equals`/`hashCode` based on ID with the standard Hibernate-safe pattern; no bidirectional relationships unless needed; lazy loading by default |
-| Exceptions | Business errors extend a shared `BakeflowException` carrying an **error code** (`INVENTORY_INSUFFICIENT_STOCK`); a single `@RestControllerAdvice` converts them to Problem Details (ADR-028). Never swallow exceptions |
+| Exceptions | Business errors extend the shared abstract **`BakeFlowException`**, which carries an **`ErrorCode`** (`code()`, `status()`, `title()`). Each module defines its codes in an enum implementing `ErrorCode`, with values `<MODULE>_<ERROR>` such as `INVENTORY_INSUFFICIENT_STOCK`; shared codes are `SHARED_*`. Ready-made subclasses: `ResourceNotFoundException` (404) and `BusinessRuleException` (409 or 422 only). One `GlobalExceptionHandler` (`@RestControllerAdvice`) converts everything to Problem Details ([error-response-format.md](../04-api-documentation/error-response-format.md)). Never swallow exceptions |
 | Logging | SLF4J with placeholders (`log.info("Bill {} issued", id)`); no personal data, tokens or passwords in logs (NFR-45) |
 | Configuration | Typed `@ConfigurationProperties` records; secrets only from environment variables |
-| Formatting | Enforced by the **Spotless** Maven plugin with **Palantir Java Format** (4-space indent, 120 columns); exact plugin versions are chosen in Phase 2 |
+| Formatting | Enforced by the **Spotless** Maven plugin 3.12.0 with **Palantir Java Format** 2.103.0 (4-space indent, 120 columns), unused imports removed and imports ordered; checked in `./mvnw verify`, fixed with `./mvnw spotless:apply` |
+| Audit | Important business changes call `AuditRecorder.record(...)` **inside the same `@Transactional` method** as the change. **Audit snapshots must never contain passwords, password hashes, tokens, OTPs, or full card/UPI payment details. Snapshot only the fields needed to explain the change.** See [audit-framework.md](../02-system-design/audit-framework.md) |
+| Time source | Inject `java.time.Clock` (a UTC `Clock` bean exists in `shared.config`); never call `Instant.now()` without it in business code |
 | Comments | Explain *why*, not *what*. Public module interfaces (`XApi`) have Javadoc |
 
 ---
@@ -243,6 +247,7 @@ Character set `utf8mb4`, collation `utf8mb4_0900_ai_ci`, engine InnoDB for every
 | Never edit an applied migration | Fix forward with a new migration |
 | Reference data | In migrations (for example system wastage reasons): `V…__wastage_seed_system_reasons.sql` |
 | Development sample data | Separate location `db/devdata`, enabled only in the `dev` profile; never in production |
+| Test-only tables | `src/test/resources/db/testmigration`, added to `spring.flyway.locations` only in `application-test.yml` (for example `test_widget`, used to test `BaseEntity`) |
 | SQL style | Keywords UPPER CASE, identifiers lower case, one column per line, explicit constraint names |
 
 ---
@@ -322,7 +327,7 @@ Detailed endpoints come in step 1.5. These rules apply to all of them ([ADR-028]
 | 429 Too Many Requests | Rate limit (login throttling) |
 | 500 Internal Server Error | Unexpected error (details only in logs) |
 
-Errors use RFC 9457 Problem Details with `code`, `traceId` and `errors` (example in [technology-justification.md §3.4](technology-justification.md#34-standard-error-format)). Error codes follow `<MODULE>_<ERROR>`, for example `INVENTORY_INSUFFICIENT_STOCK`, `BILLING_REFUND_WINDOW_EXPIRED`, `AUTH_INVALID_CREDENTIALS`.
+Errors use RFC 9457 Problem Details with `code`, `traceId` and `errors`; the `type` is `urn:bakeflow:problem:<code-in-kebab-case>` (full format: [error-response-format.md](../04-api-documentation/error-response-format.md)). Error codes follow `<MODULE>_<ERROR>`, for example `INVENTORY_INSUFFICIENT_STOCK`, `BILLING_REFUND_WINDOW_EXPIRED`, `AUTH_INVALID_CREDENTIALS`; shared codes start with `SHARED_`.
 
 ---
 
@@ -332,8 +337,8 @@ Errors use RFC 9457 Problem Details with `code`, `traceId` and `errors` (example
 
 ```
 frontend/src/
-├── app/                 # App.tsx, router.tsx, providers.tsx (QueryClient, auth), error boundary
-├── areas/               # route trees and layouts per area – lazy-loaded
+├── app/                 # App.tsx, routes.tsx (exported route list), providers.tsx (QueryClient, auth), error boundary
+├── areas/               # route trees and layouts per area – lazy-loaded (created with the first area routes)
 │   ├── shop/            #   customer platform  (/shop/...)
 │   ├── branch/          #   branch management  (/branch/...)
 │   └── admin/           #   central admin      (/admin/...)
@@ -353,8 +358,10 @@ frontend/src/
 │   ├── hooks/
 │   └── types/           # api.generated.ts (from OpenAPI), common types
 ├── styles/index.css     # Tailwind entry
-└── test/                # setup.ts, MSW handlers
+└── test/                # setup.ts, renderWithProviders.tsx, MSW handlers (from 3.1)
 ```
+
+The route list lives in `app/routes.tsx` and is exported as `routes`, so tests can render it with a memory router (`renderRoutes` in `test/renderWithProviders.tsx`). `App.tsx` creates the browser router from the same list.
 
 Features mirror backend modules where sensible (`inventory`, `billing`, `ordering`). A feature may import from `shared` and from another feature's `index.ts` only, never from its internal files.
 
@@ -383,7 +390,7 @@ Features mirror backend modules where sensible (`inventory`, `billing`, `orderin
 5. **Money:** kept as strings from the API. Formatted with `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })`. Never used for authoritative arithmetic.
 6. **Dates:** displayed with `Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', … })` as `DD-MM-YYYY` and `hh:mm AM/PM` (NFR-49).
 7. **Types:** generated from the backend OpenAPI spec (`openapi-typescript`) into `shared/types/api.generated.ts`; never edited by hand.
-8. **Environment variables:** only `VITE_`-prefixed, and only non-secret values (anything in the frontend bundle is public).
+8. **Environment variables:** only `VITE_`-prefixed, and only non-secret values (anything in the frontend bundle is public). Settings read only by `vite.config.ts` at dev time, such as `BAKEFLOW_BACKEND_URL` (proxy target, default `http://127.0.0.1:8080`), are not bundled and need no prefix.
 9. **Tokens:** the access token is held in memory (auth context); nothing goes in `localStorage` (ADR-024).
 
 ### 6.4 Styling and UI
@@ -446,7 +453,7 @@ Pull requests are **squash-merged**, so each PR becomes one Conventional Commit 
 
 ### 7.4 Never commit
 
-`.env` files, secrets, keys, real customer data, build output (`target/`, `dist/`, `node_modules/`) and OS files such as `.DS_Store`. A `.gitignore` covering these is created in Phase 2.
+`.env` files, secrets, keys, real customer data, build output (`target/`, `dist/`, `node_modules/`, `frontend/reports/`) and OS files such as `.DS_Store`. The root `.gitignore` covers these. Machine-specific settings (for example `~/.testcontainers.properties`) stay outside the repository.
 
 ---
 
@@ -463,5 +470,6 @@ Pull requests are **squash-merged**, so each PR becomes one Conventional Commit 
 - [technology-stack.md](technology-stack.md)
 - [technology-justification.md](technology-justification.md)
 - [design-decisions.md](../02-system-design/design-decisions.md) – ADR-020, ADR-021, ADR-022, ADR-028, ADR-029
-- Database design and data dictionary: *Planned – created in step 1.3*
-- API documentation: *Planned – created in step 1.5*
+- [data-dictionary.md](../03-database-design/data-dictionary.md) – tables, grown by each module's design step
+- [error-response-format.md](../04-api-documentation/error-response-format.md) – Problem Details and error codes
+- [audit-framework.md](../02-system-design/audit-framework.md) – how to record audit entries

@@ -1,6 +1,6 @@
 # BakeFlow – Technology Stack
 
-> **Step:** 1.2 · **Status:** Draft for owner review · **Versions checked:** 24-Nov-2026 · **Source:** [master-prompt.md](../master-prompt.md) §2, [design-decisions.md](../02-system-design/design-decisions.md)
+> **Step:** 1.2, version table finalised at the end of Phase 2 · **Status:** Accepted · **Versions pinned:** 06–07-Dec-2026 (ADR-017 cut-off 22-Nov-2026) · **Source:** [master-prompt.md](../master-prompt.md) §2, [design-decisions.md](../02-system-design/design-decisions.md)
 
 ## Table of Contents
 
@@ -68,7 +68,7 @@ Why each choice was made, and the alternatives considered, are in [technology-ju
 | **springdoc-openapi 3.x** | ✅ | Generates the OpenAPI spec and Swagger UI from controllers | Brief asks for Swagger/OpenAPI (NFR-43); the 3.x line targets Spring Boot 4 |
 | **Spring Boot Actuator + Micrometer** | ✅ | Health, readiness, metrics endpoints; Prometheus format later | NFR-46 |
 | **Spring Data Redis** | ⏳ Phase 4 | Cache abstraction backed by Redis | Brief lists Redis; cache only, never stock truth ([ADR-030](../02-system-design/design-decisions.md#adr-030--redis-for-caching-only-introduced-in-phase-4)) |
-| **Spring Modulith 2.x** | ✅ | Verifies module boundaries in tests; documents modules; module-level integration tests | Enforces the modular monolith (NFR-42, [ADR-020](../02-system-design/design-decisions.md#adr-020--package-by-module-structure-enforced-by-spring-modulith-and-archunit)) |
+| **Spring Modulith 2.x** (`spring-modulith-starter-core` + `-starter-test` only) | ✅ | Verifies module boundaries in tests; documents modules; module-level integration tests | Enforces the modular monolith (NFR-42, [ADR-020](../02-system-design/design-decisions.md#adr-020--package-by-module-structure-enforced-by-spring-modulith-and-archunit)). `spring-modulith-starter-jpa` (event publication registry) is **not** used yet: it needs an `event_publication` table; it is reconsidered with asynchronous events in Phase 4 |
 | **ArchUnit** | ✅ | Layer rules **inside** each module (for example controllers never call repositories) | Complements Spring Modulith, which checks rules **between** modules |
 | **MapStruct 1.6.x** | ✅ | Generates entity ↔ DTO mapping code at compile time | No reflection, compile-time errors on unmapped fields ([ADR-022](../02-system-design/design-decisions.md#adr-022--mapstruct-for-dto-mapping)) |
 | **Lombok** | ❌ | – | Decided **no**: Java records cover DTOs; entity boilerplate is small; avoids annotation-processor and JPA pitfalls ([ADR-021](../02-system-design/design-decisions.md#adr-021--no-lombok-java-records-for-dtos)) |
@@ -82,7 +82,7 @@ Why each choice was made, and the alternatives considered, are in [technology-ju
 | Technology | Decision | What it does in BakeFlow | Reason (short) |
 |-----------|----------|---------------------------|----------------|
 | **Vite 8** | ✅ | Dev server with hot reload; production build | Fast, simple SPA tooling ([ADR-026](../02-system-design/design-decisions.md#adr-026--single-react-spa-built-with-vite-not-nextjs)) |
-| **React 19.2** | ✅ | UI library | Required by the brief; largest ecosystem |
+| **React 19.3** | ✅ | UI library | Required by the brief; largest ecosystem |
 | **TypeScript (strict)** | ✅ | Typed JavaScript; `"strict": true` | Catches errors early; documents API shapes |
 | **Tailwind CSS 4** | ✅ | Utility-first styling via the `@tailwindcss/vite` plugin | Required by the brief; fast to build consistent, responsive screens |
 | **React Router** | ✅ | Client-side routes for `/shop`, `/branch`, `/admin` areas, used in SPA ("data/declarative") mode | Standard router; supports lazy-loaded route areas |
@@ -133,7 +133,7 @@ Detailed security design: *Planned – created in step 1.7*.
 | **Spring Modulith test support** (`@ApplicationModuleTest`) | ✅ | Tests one module in isolation | 2 |
 | **ArchUnit** | ✅ | Architecture rules as tests | 2 |
 | **WireMock** | ✅ | Fake Razorpay API in tests | 3.10 |
-| **Vitest 4** + **React Testing Library** + `jsdom` | ✅ | Frontend unit and component tests | 2 |
+| **Vitest 5** + **React Testing Library** + `jsdom` | ✅ | Frontend unit and component tests | 2 |
 | **MSW (Mock Service Worker)** | ✅ | Mocks API calls in frontend tests | 3.1 |
 | **Playwright** | ⏳ Phase 5 | End-to-end browser tests of key flows (POS bill, checkout) | 5 |
 | **JaCoCo** | ✅ | Coverage reports for NFR-41 | 2 |
@@ -142,25 +142,26 @@ Detailed security design: *Planned – created in step 1.7*.
 
 | Technology | Decision | Purpose |
 |-----------|----------|---------|
-| **Maven 3.9.x via Maven Wrapper (`mvnw`)** | ✅ | Backend build; everyone uses the same Maven version ([ADR-018](../02-system-design/design-decisions.md#adr-018--maven-with-the-maven-wrapper)) |
+| **Maven 3.10.x via Maven Wrapper (`mvnw`)** | ✅ | Backend build; everyone uses the same Maven version ([ADR-018](../02-system-design/design-decisions.md#adr-018--maven-with-the-maven-wrapper)) |
 | Gradle | ❌ | Capable, but Maven is required by the brief and simpler to read for learning |
 | **npm** (with `package-lock.json`) | ✅ | Frontend package manager; `npm ci` in CI for reproducible installs |
 | pnpm / Yarn | ❌ | Fine alternatives; npm ships with Node, one less tool |
-| **Node.js 26 LTS** (via `fnm`) | ✅ | Runs Vite, tests and the frontend build |
-| **SDKMAN!** | ✅ | Installs and switches JDKs on the developer machine |
+| **Node.js 26 LTS** (via `nvm`; `fnm` also works) | ✅ | Runs Vite, tests and the frontend build; version from the root `.nvmrc` |
+| **Temurin JDK 21 via Homebrew cask** | ✅ | JDK on the developer machine (SDKMAN! is an alternative when several JDKs are needed) |
+| **Spotless + Palantir Java Format** | ✅ | Java formatting, checked in `verify` |
 
 ### 2.7 DevOps
 
 | Technology | Decision | Purpose | Phase |
 |-----------|----------|---------|-------|
-| **Docker** | ✅ | Containers for MySQL, Mailpit, Redis (dev) and the application images (deployment) | 2 |
+| **Docker** (Colima on the owner's Mac) | ✅ | Containers for MySQL and Redis (dev, Phase 2), Mailpit (from 3.9) and the application images (deployment) | 2 |
 | **Docker Compose v2** | ✅ | Starts local services with one command; later the deployment stack | 2 |
 | **GitHub Actions** | ✅ | CI: build, tests (incl. Testcontainers), lint, coverage, dependency check; CD later | 2 |
 | **Dependabot** | ✅ | Automated dependency update pull requests | 2 |
 | Nginx (or Caddy) reverse proxy | ⏳ Phase 5 | Serves the built SPA and proxies `/api` on the same origin (ADR-024) | 5 |
 | Kubernetes | ❌ | Far more than one app and one database need | – |
 
-Docker files and the CI workflow are created in Phase 2. Deployment details: *Planned – created in step 1.7*.
+Local containers: [docker-architecture.md](../08-deployment/docker-architecture.md). CI: [ci-pipeline.md](../08-deployment/ci-pipeline.md).
 
 ### 2.8 Observability
 
@@ -180,7 +181,7 @@ Docker files and the CI workflow are created in Phase 2. Deployment details: *Pl
 | **Razorpay (test mode)** via the official **`razorpay-java` SDK**, behind a `PaymentGateway` interface | ✅ | Online payments, refunds, webhook signature verification (ADR-007, [ADR-034](../02-system-design/design-decisions.md#adr-034--razorpay-integration-through-the-official-java-sdk-behind-paymentgateway)) | 3.10 |
 | **Invoice printing: browser print with print CSS** (80 mm thermal and A4) | ✅ | Printable invoices at the counter with no server PDF needed (NFR-40, [ADR-032](../02-system-design/design-decisions.md#adr-032--invoice-printing-browser-print-first-server-pdf-later)) | 3.8 |
 | **Server-side PDF: OpenHTMLtoPDF** (HTML template → PDF) | ⏳ | PDF invoices for email or customer download (FR-CUS-25) | Post-MVP |
-| **Mailpit** (local SMTP server with web inbox) | ✅ | Catches all emails in development; nothing reaches real inboxes | 2 (container), MVP-B (used) |
+| **Mailpit** (local SMTP server with web inbox) | ✅ | Catches all emails in development; nothing reaches real inboxes | 3.9 (container added with the first email feature; deferred from Phase 2, plan item C4) |
 | Production SMTP provider (for example Amazon SES, Brevo, Zoho ZeptoMail) | ⏳ | Real email delivery | Chosen in step 1.7 |
 | **SMS / WhatsApp** (for example MSG91, Gupshup, Twilio) | ❌ Future | Out of scope (OS-09). Note: commercial SMS in India requires **DLT registration** of the sender and templates | Future |
 | File storage: local disk volume behind a `FileStorage` interface; S3-compatible later | ✅ | Product images (AS-34, [ADR-031](../02-system-design/design-decisions.md#adr-031--file-storage-behind-an-interface-local-disk-first)) | 3.3 |
@@ -206,9 +207,9 @@ Docker files and the CI workflow are created in Phase 2. Deployment details: *Pl
 | **Testcontainers** | 1.21.x | **2.x**, managed by the Spring Boot 4 BOM. JUnit 4 rules removed (BakeFlow uses JUnit 5 anyway) | ✅ Compatible; version comes from Boot |
 | **Flyway + MySQL** | `flyway-core` + `flyway-mysql` | **`spring-boot-starter-flyway` + `flyway-mysql`** (Boot 4 split auto-configuration into modules). Flyway version managed by Boot (12.x reported for 4.1) | ✅ Compatible; remember the new starter |
 | **Spring Modulith** | 1.4.x | **2.x** (2.0 GA was built on Boot 4; 2.1.x targets Boot 4.1) | ✅ Compatible |
-| MapStruct | 1.6.x | 1.6.x (an open issue reports a bean-creation problem on Boot 4.0.2) | ⚠️ Check in the Phase 2 spike |
+| MapStruct | 1.6.x | 1.6.x (an open issue reports a bean-creation problem on Boot 4.0.2) | ✅ Phase 2: 1.6.3 and its processor build on Boot 4.1.3. No mapper exists yet, so the first real mapper (module 3.2) is the final check |
 | Lombok | Works | Issues reported on Boot 4 | Not used (ADR-021) |
-| ShedLock | 5.x/6.x | 7.x line expected; no explicit Boot 4 statement found | ⚠️ Check in the Phase 2 spike (needed only from 3.6) |
+| ShedLock | 5.x/6.x | 7.x line | ⏳ Phase 2: 7.11.0 (07-Nov-2026) identified; added and tested in module 3.6, when the first job exists |
 
 ### 3.3 Recommendation
 
@@ -230,81 +231,113 @@ Docker files and the CI workflow are created in Phase 2. Deployment details: *Pl
 
 ## 4. Version Table
 
+Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release must be at least 14 days old; the cut-off used was **22-Nov-2026** (CI actions were checked on 07-Dec-2026 against 23-Nov-2026). Release dates come from Maven Central (POM publication date), the npm registry, Docker Hub and GitHub releases.
+
 **Status column meaning**
 
-- **Verified** – checked from official or primary sources on 24-Nov-2026.
-- **Boot-managed** – the version is set by Spring Boot's dependency BOM, so we do not pin it ourselves; it is fixed once Spring Boot is pinned.
-- **To verify in Phase 2** – the release line is chosen; the exact patch is confirmed (Maven Central / npm) when build files are created.
+- **Pinned** – exact version set by us in `pom.xml`, `package.json`, `docker-compose.yml`, the wrapper or the CI workflow.
+- **Boot-managed** – set by the Spring Boot 4.1.3 BOM (or the Spring Modulith BOM). We do not pin it; the version shown is what the build resolves.
+- **Planned** – chosen line; pinned when the module that needs it starts.
+- **Security exception** – newer than the cut-off, allowed because it fixes a vulnerability (ADR-017).
 
 ### 4.1 Backend and data
 
-| Technology | Version | Status | Purpose | First used |
-|-----------|---------|--------|---------|-----------|
-| Java (Eclipse Temurin) | 21 LTS (latest 21.0.x patch) | To verify in Phase 2 (patch) | Runtime | 2 |
-| Spring Boot | **4.1.3** | Verified (spring.io, 20-Nov-2026) | Framework and BOM | 2 |
-| Spring Framework / Security / Data | 7.0.x / 7.x / per Boot 4.1 | Boot-managed | Core, security, JPA | 2 |
-| Hibernate ORM | 7.x (7.4.x per Boot 4.1 release notes) | Boot-managed | ORM | 2 |
-| Jackson | 3.x | Boot-managed | JSON | 2 |
-| Flyway (+ `flyway-mysql`) | 12.x (reported for Boot 4.1) | Boot-managed | Migrations | 2 |
-| MySQL Connector/J | 9.x | Boot-managed | JDBC driver | 2 |
-| HikariCP | per Boot 4.1 | Boot-managed | Connection pool | 2 |
-| springdoc-openapi-starter-webmvc-ui | 3.x (latest compatible with Boot 4.1) | To verify in Phase 2 | OpenAPI + Swagger UI | 2 |
-| Spring Modulith | 2.1.x | To verify in Phase 2 (2.1.2 released 23-Oct-2026 per spring.io) | Module boundaries | 2 |
-| ArchUnit (`archunit-junit5`) | 1.x latest | To verify in Phase 2 | Layer rules | 2 |
-| MapStruct | 1.6.x | To verify in Phase 2 | DTO mapping | 2 |
-| ShedLock (`shedlock-spring`, JDBC provider) | 7.x | To verify in Phase 2 | Scheduled job locking | 3.6 |
-| razorpay-java | latest 1.x | To verify before 3.10 | Payments | 3.10 |
-| OpenHTMLtoPDF (`io.github.openhtmltopdf`) | latest | To verify when needed | Server PDF | Post-MVP |
-| MySQL Server (Docker image `mysql:8.4`) | 8.4 LTS, latest patch | Verified line (8.0 EOL 30-Apr-2026) | Database | 2 |
-| Redis (Docker image `redis:8`) | 8.x | To verify in Phase 4 | Cache | 4 |
-| Spring Data Redis | per Boot | Boot-managed | Redis client | 4 |
-| Mailpit (Docker image `axllent/mailpit`) | latest 1.x | To verify in Phase 2 | Dev SMTP | 2 |
+| Technology | Version | Released | Status | First used |
+|-----------|---------|----------|--------|-----------|
+| Java (Eclipse Temurin) | 21 LTS (local: 21.0.13.1; CI: latest 21.0.x from `setup-java`) | 17-Nov-2026 (21.0.13.1) | Runtime | 2 |
+| Spring Boot (`spring-boot-starter-parent`) | **4.1.3** | 19-Nov-2026 | Pinned | 2 |
+| Spring Framework | 7.0.11 | – | Boot-managed | 2 |
+| Spring Security | 7.1.3 | – | Boot-managed | 2 |
+| Spring Data JPA | 4.1.3 | – | Boot-managed | 2 |
+| Hibernate ORM | 7.4.15.Final | – | Boot-managed | 2 |
+| Hibernate Validator | 9.1.6.Final | – | Boot-managed | 2 |
+| Jackson (`tools.jackson`) | 3.1.8 | – | Boot-managed | 2 |
+| Embedded Tomcat | 11.0.27 | – | Boot-managed | 2 |
+| Flyway (`spring-boot-starter-flyway` + `flyway-mysql`) | 12.4.0 | – | Boot-managed | 2 |
+| MySQL Connector/J | 26.10.0 | – | Boot-managed | 2 |
+| HikariCP | 7.0.2 | – | Boot-managed | 2 |
+| Micrometer | 1.17.3 | – | Boot-managed | 2 |
+| Logback | 1.5.38 | – | Boot-managed | 2 |
+| springdoc-openapi-starter-webmvc-ui | **3.2.1** | 20-Nov-2026 | Pinned | 2 |
+| Spring Modulith (BOM; core and test starters) | **2.1.3** | 19-Nov-2026 | Pinned | 2 |
+| MapStruct (+ processor) | **1.6.3** | 09-Nov-2024 | Pinned | 2 |
+| ShedLock (`shedlock-spring`, JDBC provider) | 7.11.0 (planned) | 07-Nov-2026 | Planned – pinned in 3.6 | 3.6 |
+| razorpay-java | latest 1.x | – | Planned – verified before 3.10 | 3.10 |
+| OpenHTMLtoPDF | latest | – | Planned | Post-MVP |
+| MySQL Server (Docker image) | **`mysql:8.4.11`** | 19-Oct-2026 (image pushed) | Pinned (compose and Testcontainers) | 2 |
+| Redis (Docker image) | **`redis:8.10.2`** | 22-Oct-2026 (image pushed) | Pinned (container only; backend use from Phase 4) | 2 |
+| Spring Data Redis | per Boot | – | Boot-managed, added in Phase 4 | 4 |
+| Mailpit (Docker image `axllent/mailpit`) | latest 1.x | – | Planned – pinned in 3.9 | 3.9 |
 
 ### 4.2 Testing
 
-| Technology | Version | Status | First used |
-|-----------|---------|--------|-----------|
-| JUnit Jupiter | 5.x / 6.x per Boot 4.1 | Boot-managed | 2 |
-| Mockito | per Boot | Boot-managed | 2 |
-| AssertJ | per Boot | Boot-managed | 2 |
-| Testcontainers | 2.x | Boot-managed | 2 |
-| WireMock | latest 3.x | To verify before 3.10 | 3.10 |
-| JaCoCo Maven plugin | latest 0.8.x | To verify in Phase 2 | 2 |
-| Vitest | 4.1.x | Verified line (4.1 released Mar-2026) | 2 |
-| React Testing Library | latest 16.x | To verify in Phase 2 | 2 |
-| MSW | latest 2.x | To verify in Phase 2 | 3.1 |
-| Playwright | latest 1.x | To verify in Phase 5 | 5 |
+| Technology | Version | Released | Status | First used |
+|-----------|---------|----------|--------|-----------|
+| JUnit Jupiter | 6.0.3 | – | Boot-managed | 2 |
+| Mockito | 5.23.0 | – | Boot-managed | 2 |
+| AssertJ | 3.27.7 | – | Boot-managed | 2 |
+| Testcontainers (`testcontainers-junit-jupiter`, `testcontainers-mysql`) | 2.0.5 | – | Boot-managed | 2 |
+| ArchUnit (`archunit-junit5`) | **1.4.2** | 18-Apr-2026 | Pinned – **must match the ArchUnit core that Spring Modulith 2.1.3 brings in** (1.4.2). 1.5.1 was used first, which mixed a 1.5.1 JUnit engine with a 1.4.2 core; aligned on 07-Dec-2026 | 2 |
+| JaCoCo Maven plugin | **0.8.16** | 26-Oct-2026 | Pinned | 2 |
+| WireMock | latest 3.x | – | Planned | 3.10 |
+| Vitest | **5.1.1** | 18-Nov-2026 | Pinned | 2 |
+| jsdom | **31.0.1** | 13-Nov-2026 | Pinned | 2 |
+| @testing-library/react | **16.3.3** | 27-Aug-2026 | Pinned | 2 |
+| @testing-library/dom | **10.4.2** | 13-Sep-2026 | Pinned | 2 |
+| @testing-library/jest-dom | **8.0.0** | 19-Nov-2026 | Pinned | 2 |
+| @testing-library/user-event | **14.6.13** | 18-Nov-2026 | Pinned | 2 |
+| MSW | latest 2.x | – | Planned | 3.1 |
+| Playwright | latest 1.x | – | Planned | 5 |
 
 ### 4.3 Frontend
 
-| Technology | Version | Status | First used |
-|-----------|---------|--------|-----------|
-| Node.js | **26 LTS** | Verified (LTS since Oct-2026, EOL Apr-2029) | 2 |
-| npm | bundled with Node 26 | – | 2 |
-| Vite | **8.x** (8.1 released Jun-2026) | Verified line | 2 |
-| React / React DOM | **19.2.x** | Verified line | 2 |
-| TypeScript | **7.0.x** (released 8-Jul-2026); fallback 6.0.x | To verify in Phase 2: ESLint and editor tooling support for 7.0 | 2 |
-| Tailwind CSS (+ `@tailwindcss/vite`) | **4.1.x** | Verified line | 2 |
-| React Router | **8.x** (released Jun-2026; `react-router-dom` package removed) | Verified line; confirm SPA mode setup in Phase 2 | 2 |
-| TanStack Query (`@tanstack/react-query`) | latest stable major (v5, or v6 if confirmed) | To verify in Phase 2 | 2 |
-| Axios | 1.x latest | To verify in Phase 2 | 2 |
-| React Hook Form | 7.x | To verify in Phase 2 | 3.1 |
-| Zod | 4.x | To verify in Phase 2 | 3.1 |
-| @hookform/resolvers | latest compatible with Zod 4 | To verify in Phase 2 | 3.1 |
-| Recharts | 3.x | To verify before 3.16 | 3.16 |
-| lucide-react | latest | To verify in Phase 2 | 2 |
-| openapi-typescript | latest 7.x | To verify in Phase 2 | 3.1 |
-| ESLint (flat config) + typescript-eslint | latest stable | To verify in Phase 2 | 2 |
-| Prettier (+ Tailwind plugin) | 3.x | To verify in Phase 2 | 2 |
+| Technology | Version | Released | Status | First used |
+|-----------|---------|----------|--------|-----------|
+| Node.js | **26 LTS** (`.nvmrc`; verified v26.13.1) | 10-Nov-2026 (26.13.1) | Runtime | 2 |
+| npm | 11.20.0 (bundled with Node 26.13.1) | – | Runtime | 2 |
+| Vite | **8.3.8** | 11-Nov-2026 | Pinned | 2 |
+| @vitejs/plugin-react | **6.3.0** | 09-Nov-2026 | Pinned | 2 |
+| React / React DOM | **19.3.1** | 14-Oct-2026 | Pinned | 2 |
+| @types/react / @types/react-dom | **19.3.0** | 09-Sep-2026 | Pinned | 2 |
+| @types/node | **26.6.6** | 28-Oct-2026 | Pinned | 2 |
+| TypeScript | **6.0.3** | 16-Apr-2026 | Pinned. **Not 7.0:** typescript-eslint 8.73 supports TypeScript `<6.1` only | 2 |
+| Tailwind CSS / @tailwindcss/vite | **4.3.5** | 06-Nov-2026 | Pinned | 2 |
+| React Router (`react-router`) | **8.5.2** | 18-Nov-2026 | Pinned | 2 |
+| TanStack Query (`@tanstack/react-query`) | **5.108.3** | 22-Nov-2026 | Pinned (on the cut-off date) | 2 |
+| Axios | **1.21.1** | 09-Nov-2026 | Pinned | 2 |
+| ESLint / @eslint/js | **10.15.0** / **10.0.1** | 13-Nov-2026 / 06-Feb-2026 | Pinned | 2 |
+| typescript-eslint | **8.73.0** | 16-Nov-2026 | Pinned | 2 |
+| eslint-plugin-react-hooks | **7.1.1** | 17-Apr-2026 | Pinned | 2 |
+| eslint-plugin-react-refresh | **0.5.8** | 15-Nov-2026 | Pinned | 2 |
+| globals | **17.14.0** | 01-Nov-2026 | Pinned | 2 |
+| Prettier | **3.10.1** | 12-Nov-2026 | Pinned | 2 |
+| prettier-plugin-tailwindcss | **0.8.1** | 15-Jul-2026 | Pinned | 2 |
+| `cross-spawn` (npm `overrides`, transitive via ESLint) | **7.1.2** | 29-Nov-2026 | **Security exception** – fixes a critical command-injection advisory in 7.0.6 (TD-11) | 2 |
+| `minimatch` (npm `overrides`, transitive via ESLint) | **11.0.10** | 30-Nov-2026 | **Security exception** – fixes a low-severity advisory in 11.0.9 (TD-11) | 2 |
+| React Hook Form, Zod, @hookform/resolvers | 7.x, 4.x, latest | – | Planned | 3.1 |
+| openapi-typescript | latest 7.x | – | Planned | 3.1 |
+| lucide-react | latest | – | Planned (first screen that needs icons) | 3.1 |
+| Recharts | 3.x | – | Planned | 3.16 |
 
-### 4.4 Tooling and DevOps
+All npm packages, including transitive ones, were installed with `npm install --before=2026-11-22T23:59:59Z`, so `package-lock.json` contains no release newer than the cut-off except the two overrides above. `npm audit`: **0 vulnerabilities** (06-Dec-2026).
 
-| Technology | Version | Status | First used |
-|-----------|---------|--------|-----------|
-| Maven (via wrapper) | 3.9.x latest | To verify in Phase 2 | 2 |
-| Docker Desktop (or Colima, OQ-26) | latest | Install-time | 2 |
-| Docker Compose | v2 (bundled) | Install-time | 2 |
-| GitHub Actions: `actions/checkout`, `actions/setup-java`, `actions/setup-node` | latest major of each | To verify in Phase 2 | 2 |
+### 4.4 Build, tooling and CI
+
+| Technology | Version | Released | Status | First used |
+|-----------|---------|----------|--------|-----------|
+| Maven (via wrapper) | **3.10.2** | 18-Nov-2026 | Pinned (`maven-wrapper.properties`) | 2 |
+| Maven Wrapper | **3.3.4** | 08-Sep-2025 | Pinned | 2 |
+| Spotless Maven plugin | **3.12.0** | 21-Nov-2026 | Pinned | 2 |
+| Palantir Java Format | **2.103.0** | 27-Oct-2026 | Pinned | 2 |
+| GitHub Actions runner image | `ubuntu-24.04` | – | Pinned | 2 |
+| actions/checkout | **v7.0.1** | 20-Jul-2026 | Pinned | 2 |
+| actions/setup-java | **v6.3.0** | 14-Nov-2026 | Pinned | 2 |
+| actions/setup-node | **v7.1.0** | 08-Oct-2026 | Pinned (v7.2.0 of 02-Dec-2026 was too new) | 2 |
+| actions/upload-artifact | **v7.0.2** | 07-Oct-2026 | Pinned | 2 |
+| Colima (owner's machine) | 0.10.3 | – | Install-time | 2 |
+| Docker Compose | v2 plugin | – | Install-time | 2 |
+
+Dependabot keeps these current with a **14-day cooldown** (`.github/dependabot.yml`); security updates bypass the cooldown. The MySQL image tag in `TestcontainersConfiguration.java` is not seen by Dependabot and must be changed together with `docker-compose.yml`.
 
 ---
 
@@ -317,8 +350,9 @@ Rules for choosing and changing versions ([ADR-017](../02-system-design/design-d
 3. **Choose the latest stable release with full ecosystem compatibility**, not simply the newest. A new major or minor line is adopted only when the libraries that depend on it have published compatible releases.
 4. **Avoid brand-new releases for 14 days**, except security fixes. This lowers the risk of early bugs and of compromised packages (supply-chain attacks).
 5. **Upgrade deliberately.** Dependabot opens pull requests weekly. Patch updates are merged when CI is green. Minor and major updates get their own branch, a short note in the change log, and full test runs.
-6. **Record verification.** Every Phase 2 pin is checked against Maven Central or npm, and this table is updated with the exact version and date.
+6. **Record verification.** Every pin is checked against Maven Central, npm, Docker Hub or GitHub releases, and this table is updated with the exact version and release date.
 7. **LTS runtimes only:** Java and Node use LTS releases; MySQL uses the LTS line.
+8. **Keep shared libraries on one version.** When a library is pulled in by a BOM-managed dependency (for example ArchUnit core by Spring Modulith), any companion artifact we pin must use the same version.
 
 ---
 
@@ -351,4 +385,6 @@ Rules for choosing and changing versions ([ADR-017](../02-system-design/design-d
 - [design-decisions.md](../02-system-design/design-decisions.md) – ADR-016 to ADR-034
 - [non-functional-requirements.md](../00-project-overview/non-functional-requirements.md)
 
-**Sources used for version checks (24-Nov-2026):** spring.io blog (Spring Boot 4.2.0, 4.1.3, 4.0.10, 3.5.16 announcements; Spring Modulith releases), Spring Boot dependency-versions documentation, springdoc-openapi GitHub releases, Oracle MySQL 8.0 release notes (end of life), nodejs.org release schedule, vite.dev blog, Microsoft TypeScript blog (7.0 announcement), vitest.dev blog, react.dev blog, reactrouter.com changelog, redis.io licence page.
+**Sources used for the Phase 2 pins (06–07-Dec-2026):** Maven Central POM publication dates, npm registry `time` data, Docker Hub tag push dates, GitHub releases API, nodejs.org release index.
+
+**Sources used for the step 1.2 assessment (24-Nov-2026):** spring.io blog (Spring Boot 4.2.0, 4.1.3, 4.0.10, 3.5.16 announcements; Spring Modulith releases), Spring Boot dependency-versions documentation, springdoc-openapi GitHub releases, Oracle MySQL 8.0 release notes (end of life), nodejs.org release schedule, vite.dev blog, Microsoft TypeScript blog (7.0 announcement), vitest.dev blog, react.dev blog, reactrouter.com changelog, redis.io licence page.

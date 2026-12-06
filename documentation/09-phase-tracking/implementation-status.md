@@ -1,6 +1,6 @@
 # BakeFlow – Implementation Status
 
-> **Last updated:** 06-Dec-2026 (Phase 2 start) · **Owner:** project owner marks steps **Done** after review
+> **Last updated:** 07-Dec-2026 (Phase 2 Done) · **Owner:** project owner marks steps **Done** after review
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@
 | Phase | Status | Progress |
 |-------|--------|----------|
 | Phase 1 – Documentation | **Done** | 1.1 and 1.2 done; 1.3–1.8 merged into module design steps |
-| Phase 2 – Tech stack & project setup | Not started | – |
+| Phase 2 – Tech stack & project setup | **Done** | Slices 0–8 done (07-Dec-2026); CI green |
 | Phase 3 – Module implementation | Not started | 0 / 18 modules |
 | Phase 4 – Advanced engineering | Not started | – |
 | Phase 5 – Hardening & deployment | Not started | – |
@@ -58,7 +58,23 @@
 
 | ID | Name | MVP | Status | Dependencies | Deliverables | Pending decisions |
 |----|------|-----|--------|--------------|--------------|-------------------|
-| 2 | Skeleton, Docker, Flyway, CI | MVP-A | Not started | Phase 1 Done | Backend and frontend skeletons (package-by-module, ADR-020), Maven Wrapper, Docker Compose (MySQL 8.4, Mailpit), Flyway baseline, GitHub Actions CI, error handling (Problem Details), correlation-ID logging, OpenAPI, Testcontainers base test, Spring Modulith/ArchUnit tests. **Audit framework: `audit_log` table and capture mechanism, actor recorded as `system`.** Idempotency store, money and time utilities. **Compatibility spike:** MapStruct, ShedLock, springdoc on Spring Boot 4.1; exact version pins recorded | OQ-24, OQ-25, OQ-26 |
+| 2 | Skeleton, Docker, Flyway, CI | MVP-A | **Done** (07-Dec-2026) | Phase 1 Done | See the slice table below. Planned items moved out of Phase 2: **Mailpit → 3.9** (C4), **idempotency store → 3.8** (C5); ShedLock pinned in 3.6; MapStruct's first mapper in 3.2 | None (OQ-23 – OQ-26 resolved) |
+
+### Phase 2 slices
+
+| Slice | Content | Result |
+|-------|---------|--------|
+| 0 | Plan, `git status` check, version-date checks, OQ-23 decision | Approved |
+| 1 | Root files: `.gitignore`, `.editorconfig`, `.env.example`, `.nvmrc`, `.vscode/`, `docker-compose.yml` (MySQL 8.4.11 on 3307, Redis 8.10.2 on 6380) | Both containers healthy |
+| 2 | Backend skeleton: Spring Boot 4.1.3, Maven Wrapper (Maven 3.10.2), profiles (`dev`, `test`), UTC settings, `audit_log` migration | App starts against Docker MySQL; Flyway applies the migration |
+| 3 | Problem Details error handling, correlation ID, temporary security, OpenAPI, `GET /api/v1/system/info`, JSON settings | Accepted deviations: single `CurrentActorProvider`; `urn:bakeflow:problem:<code>` type |
+| 4 | Audit framework: `AuditRecorder`, `AuditEntryRequest`, same-transaction write, `BaseEntity` with JPA auditing | Audit snapshot rule added to `CLAUDE.md` |
+| 5 | Tests: unit, Spring Modulith, ArchUnit (5 rules), Testcontainers integration tests; Colima settings for Testcontainers | 38 unit + 7 integration tests green |
+| 6 | Frontend skeleton: Vite 8, React 19.3, TypeScript 6.0, Tailwind 4, React Router 8, TanStack Query 5, Axios, Vitest; status page calling the backend | 13 tests; lint and build clean; npm security overrides (TD-11) |
+| 7 | GitHub Actions CI (backend and frontend jobs, reports on failure) and Dependabot (14-day cooldown) | First run green (commit `b67aa7e`) |
+| 8 | Root README (run from a fresh clone) and documentation updates; ArchUnit version aligned with Spring Modulith (1.5.1 → 1.4.2) | This update |
+
+**Phase 2 documents:** [error-response-format.md](../04-api-documentation/error-response-format.md), [audit-framework.md](../02-system-design/audit-framework.md), [data-dictionary.md](../03-database-design/data-dictionary.md), [docker-architecture.md](../08-deployment/docker-architecture.md), [ci-pipeline.md](../08-deployment/ci-pipeline.md); updated: technology stack (exact versions), development environment, coding conventions, ADR amendments (ADR-011, 016, 017, 020, 022, 025, 028, 033), technical debt TD-01 – TD-13.
 
 ---
 
@@ -106,3 +122,5 @@ Rows are in **build order**: MVP-A first, then MVP-B, then post-MVP modules.
 | 24-Nov-2026 | 1.1 | **Owner review applied; 1.1 marked Done.** Changes: (1) OQ-01 – OQ-22 marked Resolved with final answers and moved into documents as assumptions AS-48 – AS-58 or updates to existing AS items, FRs and ADRs. (2) OQ-01: GST rates stored per HSN code with effective dates (ADR-006, AS-05, FR-ADM-06). (3) OQ-02: ADR-010 format changed to `ANN/2627/000123`, credit-note series `ANNC/2627/00012`, with the 16-character GST reason. (4) OQ-04: no-show refund policy made a configurable organization setting (AS-32, FR-ADM-16). (5) OQ-13 changed: decreases need approval only above 5 units / ₹500, no self-approval, all adjustments audited (AS-54, FR-BR-11); OQ-23 raised for increases. (6) SG-08 accepted; other SGs Proposed – pending owner review. (7) Every MVP requirement labelled MVP-A or MVP-B; build order for both stages added to the roadmap; 3.12 split into POS (MVP-A) and online (MVP-B) parts; 3.16 basic reports depend only on 3.8 and 3.13. (8) Audit framework moved to Phase 2 (actor `system`), with 3.1 wiring the real user; 3.15 is viewing only. |
 | 06-Dec-2026 | 1.2 | **1.2 marked Done.** ADR-016 – 034 accepted with the Phase 2 plan. OQ-24, OQ-25, OQ-26 resolved. Plan change: steps 1.3–1.8 merged into per-module design steps; consistency review at MVP-A completion. |
 | 24-Nov-2026 | 1.2 | Step 1.2 started: technology stack, justification, development environment and coding conventions documents; ADR-016 – 034 added as Proposed; OQ-24 – OQ-26 raised. |
+| 06-Dec-2026 | 2 | Phase 2 started. Slices 0–7 implemented and committed by the owner one by one. |
+| 07-Dec-2026 | 2 | **Phase 2 marked Done** (owner instruction). Slices 0–8 complete; CI green. Documentation updated (see Phase 2 slices). ArchUnit `archunit-junit5` aligned to 1.4.2 to match Spring Modulith's ArchUnit core. Technical debt TD-01 – TD-13 recorded. Next: module 3.1 DESIGN step (not started). |

@@ -13,6 +13,8 @@ This file tells AI coding assistants (and humans) how to work on **BakeFlow**, a
 | Technology and versions | `documentation/01-technology-stack/technology-stack.md` |
 | **Coding conventions (binding)** | `documentation/01-technology-stack/coding-conventions.md` |
 | **Architecture decisions (binding)** | `documentation/02-system-design/design-decisions.md` (ADR-001 onward) |
+| Error format, audit, tables | `04-api-documentation/error-response-format.md`, `02-system-design/audit-framework.md`, `03-database-design/data-dictionary.md` |
+| Known shortcuts | `documentation/09-phase-tracking/technical-debt.md` |
 
 `documentation/master-prompt.md` is the original brief: **read-only**. Its Phase 0–12 numbering is superseded by the roadmap.
 

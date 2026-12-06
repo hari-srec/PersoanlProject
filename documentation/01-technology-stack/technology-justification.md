@@ -177,7 +177,7 @@ Every error uses the same JSON shape, based on **RFC 9457 "Problem Details for H
 
 ```json
 {
-  "type": "https://bakeflow.app/problems/insufficient-stock",
+  "type": "urn:bakeflow:problem:inventory-insufficient-stock",
   "title": "Insufficient stock",
   "status": 409,
   "detail": "Only 3 units of Chocolate Pastry are available at Anna Nagar.",
@@ -190,6 +190,7 @@ Every error uses the same JSON shape, based on **RFC 9457 "Problem Details for H
 }
 ```
 
+- `type` – a URN derived from `code` (accepted deviation in Phase 2: no public documentation site exists to point an `https` URL at). Full format: [error-response-format.md](../04-api-documentation/error-response-format.md).
 - `status` – the HTTP status code (400 validation, 401 not logged in, 403 not allowed, 404 not found, 409 conflict, 422 business rule violation, 500 server error).
 - `code` – a stable, machine-readable error code the frontend can switch on.
 - `traceId` – the correlation ID, also written to server logs, to find the exact log lines (NFR-45).

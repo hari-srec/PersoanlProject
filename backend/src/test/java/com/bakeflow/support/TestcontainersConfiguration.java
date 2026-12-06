@@ -14,6 +14,7 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
+    /** Keep in sync with the mysql image in docker-compose.yml (Dependabot only updates that file, TD-06). */
     public static final String MYSQL_IMAGE = "mysql:8.4.11";
 
     @Bean

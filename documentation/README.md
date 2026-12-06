@@ -41,7 +41,13 @@ The original brief is [master-prompt.md](master-prompt.md). It is **read-only in
 | Set up your Mac for development | [development-environment.md](01-technology-stack/development-environment.md) |
 | Follow naming and structure rules | [coding-conventions.md](01-technology-stack/coding-conventions.md) |
 | Understand key technical decisions | [design-decisions.md](02-system-design/design-decisions.md) |
+| Run the project from a fresh clone | [Root README](../README.md) |
+| Understand the error format of every API | [error-response-format.md](04-api-documentation/error-response-format.md) |
+| Record an audit entry from a module | [audit-framework.md](02-system-design/audit-framework.md) |
+| Look up a table or column | [data-dictionary.md](03-database-design/data-dictionary.md) |
+| Understand local containers and CI | [docker-architecture.md](08-deployment/docker-architecture.md), [ci-pipeline.md](08-deployment/ci-pipeline.md) |
 | Check current progress | [implementation-status.md](09-phase-tracking/implementation-status.md) |
+| See known shortcuts and their payback plan | [technical-debt.md](09-phase-tracking/technical-debt.md) |
 
 **Suggested reading order for newcomers:** vision → business requirements → roles → functional requirements → roadmap → technology stack → coding conventions → design decisions.
 
@@ -67,13 +73,13 @@ documentation/
 ├── master-prompt.md           ← original brief (read-only)
 ├── 00-project-overview/       ← vision, requirements, roles, roadmap, scope   (step 1.1)
 ├── 01-technology-stack/       ← stack, justification, environment, conventions (step 1.2)
-├── 02-system-design/          ← ADR log (1.1), HLD/LLD & diagrams             (step 1.6)
-├── 03-database-design/        ← ER diagram, schema, data dictionary           (step 1.3)
-├── 04-api-documentation/      ← REST API reference per module                 (step 1.5)
+├── 02-system-design/          ← ADR log, audit framework; HLD/LLD & diagrams grow per module
+├── 03-database-design/        ← data dictionary (Phase 2: audit_log); grows per module design step
+├── 04-api-documentation/      ← error response format; REST API reference per module
 ├── 05-business-workflows/     ← end-to-end business processes                 (step 1.4)
 ├── 06-security/               ← authentication, authorization, isolation      (step 1.7)
 ├── 07-testing/                ← test strategy and scenarios                   (step 1.7)
-├── 08-deployment/             ← Docker, CI/CD, monitoring, backups            (step 1.7)
+├── 08-deployment/             ← local Docker, CI pipeline; production in Phase 5
 └── 09-phase-tracking/         ← implementation status, technical debt         (step 1.1)
 ```
 
@@ -94,7 +100,12 @@ documentation/
 | [Technology justification](01-technology-stack/technology-justification.md) | 01-technology-stack | 1.2 |
 | [Development environment](01-technology-stack/development-environment.md) | 01-technology-stack | 1.2 |
 | [Coding conventions](01-technology-stack/coding-conventions.md) | 01-technology-stack | 1.2 |
-| [Design decisions (ADR log)](02-system-design/design-decisions.md) | 02-system-design | 1.1, 1.2 |
+| [Design decisions (ADR log)](02-system-design/design-decisions.md) | 02-system-design | 1.1, 1.2, Phase 2 amendments |
+| [Audit framework](02-system-design/audit-framework.md) | 02-system-design | Phase 2 |
+| [Data dictionary](03-database-design/data-dictionary.md) | 03-database-design | Phase 2 (`audit_log`), then each module |
+| [Error response format](04-api-documentation/error-response-format.md) | 04-api-documentation | Phase 2 |
+| [Docker architecture](08-deployment/docker-architecture.md) | 08-deployment | Phase 2 |
+| [CI pipeline](08-deployment/ci-pipeline.md) | 08-deployment | Phase 2 |
 | [Implementation status](09-phase-tracking/implementation-status.md) | 09-phase-tracking | 1.1 |
 | [Technical debt register](09-phase-tracking/technical-debt.md) | 09-phase-tracking | 1.1 |
 
@@ -105,13 +116,12 @@ Document names below are indicative. They are confirmed when each step starts.
 | Planned content | Folder | Status |
 |-----------------|--------|--------|
 | ER diagram, database schema, indexing, normalisation, sample data & queries | 03-database-design | Planned – grows with each module's design step |
-| Data dictionary (`data-dictionary.md`) | 03-database-design | Planned – grows with each module's design step |
 | Business workflows (16 processes with sequence diagrams) | 05-business-workflows | Planned – grows with each module's design step |
-| API documentation per module | 04-api-documentation | Planned – grows with each module's design step |
+| API documentation per module (the shared error format already exists) | 04-api-documentation | Planned – grows with each module's design step |
 | High-level design, low-level design and the 9 required diagrams | 02-system-design | Planned – grows with each module |
 | Security documentation and detailed permission matrix | 06-security | Planned – grows with each module |
 | Testing strategy and scenarios | 07-testing | Planned – grows with each module |
-| Deployment documentation | 08-deployment | Planned – grows with each module |
+| Production deployment documentation (images, hosting, backups, monitoring) | 08-deployment | Planned – Phase 5 |
 | Documentation consistency review | 09-phase-tracking | Planned – when MVP-A is complete |
 
 ## 6. ID Conventions

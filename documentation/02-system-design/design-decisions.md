@@ -68,29 +68,29 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-008 | Pessimistic locking + @Version on batches | Accepted | BR-09, BR-12, BR-13, NFR-26–28 | OQ-22 (resolved: keep both) |
 | ADR-009 | Separate staff-user and customer tables | Accepted | BR-14 | – |
 | ADR-010 | Gap-free invoice numbering per branch per FY | Accepted (amended 1.1 review) | NFR-24 | OQ-02 (resolved: `ANN/2627/000123`) |
-| ADR-011 | Idempotency-Key for billing and payment APIs | Accepted | NFR-11 | – |
+| ADR-011 | Idempotency-Key for billing and payment APIs | Accepted (amended Phase 2) | NFR-11 | – |
 | ADR-012 | Cart ≠ reservation; time-limited reservation at checkout | Accepted | BR-09, BR-10 | – |
 | ADR-013 | Expiry validated at allocation time | Accepted | BR-05 | – |
 | ADR-014 | Discounts stored separately | Accepted | BR-07 | – |
 | ADR-015 | Append-only stock movement ledger | Accepted | BR-08, NFR-22 | – |
-| ADR-016 | Spring Boot 4.1.x on Java 21 LTS | Accepted | NFR-16, NFR-44 | OQ-24, OQ-25 (resolved: Java 21, Boot 4.1) |
-| ADR-017 | Dependency version policy | Accepted | NFR-16, NFR-44 | – |
+| ADR-016 | Spring Boot 4.1.x on Java 21 LTS | Accepted (amended Phase 2) | NFR-16, NFR-44 | OQ-24, OQ-25 (resolved: Java 21, Boot 4.1) |
+| ADR-017 | Dependency version policy | Accepted (amended Phase 2) | NFR-16, NFR-44 | – |
 | ADR-018 | Maven with the Maven Wrapper | Accepted | NFR-44 | – |
 | ADR-019 | MySQL 8.4 LTS | Accepted | NFR-09, NFR-21 | – |
-| ADR-020 | Package-by-module structure enforced by Spring Modulith and ArchUnit | Accepted | NFR-42 | – |
+| ADR-020 | Package-by-module structure enforced by Spring Modulith and ArchUnit | Accepted (amended Phase 2) | NFR-42 | – |
 | ADR-021 | No Lombok; Java records for DTOs | Accepted | NFR-41 | – |
-| ADR-022 | MapStruct for DTO mapping | Accepted | NFR-38 | – |
+| ADR-022 | MapStruct for DTO mapping | Accepted (amended Phase 2) | NFR-38 | – |
 | ADR-023 | JWT with Spring Security Resource Server (Nimbus), not JJWT | Accepted | NFR-14, BR-14 | – |
 | ADR-024 | Token storage in the browser and same-origin deployment | Accepted | NFR-14, NFR-17 | – |
-| ADR-025 | ShedLock for scheduled jobs | Accepted | NFR-07, NFR-35 | – |
+| ADR-025 | ShedLock for scheduled jobs | Accepted (amended Phase 2) | NFR-07, NFR-35 | – |
 | ADR-026 | Single React SPA built with Vite, not Next.js | Accepted | NFR-03, NFR-37 | – |
 | ADR-027 | Frontend data layer: TanStack Query, Axios, React Hook Form, Zod; no Redux | Accepted | NFR-36, NFR-37 | – |
-| ADR-028 | REST API conventions | Accepted | NFR-38, NFR-43, NFR-11 | – |
+| ADR-028 | REST API conventions | Accepted (amended Phase 2) | NFR-38, NFR-43, NFR-11 | – |
 | ADR-029 | Database naming conventions and Flyway versioning | Accepted | NFR-21, NFR-23, NFR-25 | – |
 | ADR-030 | Redis for caching only, introduced in Phase 4 | Accepted | NFR-03, NFR-12 | – |
 | ADR-031 | File storage behind an interface; local disk first | Accepted | AS-34 | – |
 | ADR-032 | Invoice printing: browser print first, server PDF later | Accepted | NFR-40, FR-BR-24 | – |
-| ADR-033 | Email via Spring Mail; Mailpit in development | Accepted | AS-58, FR-CUS-03 | – |
+| ADR-033 | Email via Spring Mail; Mailpit in development | Accepted (amended Phase 2) | AS-58, FR-CUS-03 | – |
 | ADR-034 | Razorpay integration through the official Java SDK behind PaymentGateway | Accepted | FR-CUS-14, NFR-18 | – |
 
 ---
@@ -259,6 +259,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - ✅ Safe retries (NFR-11).
   - ⚠️ Needs a key store table (and possibly Redis later) plus a clean-up job.
   - ⚠️ Concurrent requests with the same key must be handled (the second one waits or gets `409`).
+- **Amendment (07-Dec-2026, Phase 2 plan C5):** the idempotency key store (table, filter and clean-up job) was **not** built in Phase 2. It is built in **module 3.8**, the first module with an endpoint that needs it (POS bills), so its design is reviewed together with real use. The frontend rule (one key per user action, reused on retries) is unchanged.
 
 ## ADR-012 – Cart is not a reservation; time-limited reservation at checkout
 
@@ -329,6 +330,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - ⚠️ Many tutorials still show Spring Boot 3 code (for example `com.fasterxml.jackson` imports, `RestTemplate`), so learning material must be checked against version 4.
   - ⚠️ MapStruct and ShedLock compatibility must be confirmed in a Phase 2 spike.
   - ✅ Resolved: Java 21 (OQ-24) and Spring Boot 4.1.x now, 4.2.x before Phase 5 (OQ-25).
+- **Amendment (07-Dec-2026, Phase 2 result):** pinned **Spring Boot 4.1.3** on Temurin 21. Spike results: springdoc-openapi **3.2.1** works (Swagger UI and `/v3/api-docs` serve); Spring Modulith **2.1.3** works; MapStruct **1.6.3** and its processor build on Boot 4.1.3, but no mapper exists yet, so the first real mapper (3.2) completes the check (ADR-022); ShedLock **7.11.0** is identified and is added and tested in 3.6 (ADR-025). Exact versions: [technology-stack.md §4](../01-technology-stack/technology-stack.md#4-version-table).
 
 ## ADR-017 – Dependency version policy
 
@@ -337,6 +339,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Pin exact versions (Maven explicit versions; npm `save-exact` plus a committed lock file). Let the Spring Boot BOM manage the libraries it covers; override only with a documented reason. Adopt the latest stable release that has full ecosystem compatibility. Wait 14 days before adopting new releases, except for security fixes. Dependabot opens weekly update PRs. Use LTS runtimes (Java, Node, MySQL). Record each verification date in [technology-stack.md](../01-technology-stack/technology-stack.md#5-version-policy).
 - **Alternatives considered:** *version ranges or `latest`* (unrepeatable); *never upgrading* (security risk).
 - **Consequences:** ✅ Reproducible builds and controlled upgrades. ⚠️ Upgrades need regular attention (weekly Dependabot review).
+- **Amendment (07-Dec-2026, Phase 2):** (1) The 14-day rule also applies to **npm packages including transitive ones** (installed with `npm install --before=<cut-off>`), **Docker image tags** and **GitHub Actions** tags. (2) **Security exception used:** npm `overrides` pin `cross-spawn` 7.1.2 and `minimatch` 11.0.10 (released after the cut-off) to fix advisories in ESLint's dependencies; tracked as TD-11. (3) Dependabot is configured with a **14-day cooldown**, so its pull requests already respect the rule; security updates bypass it. (4) A companion artifact we pin must use the **same version as the library a BOM-managed dependency brings in** (ArchUnit `archunit-junit5` 1.4.2 to match the ArchUnit core 1.4.2 required by Spring Modulith 2.1.3).
 
 ## ADR-018 – Maven with the Maven Wrapper
 
@@ -361,6 +364,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** One top-level package per module (`com.bakeflow.<module>`), with sub-packages `api`, `application`, `domain`, `infrastructure`. The **module root package is the published interface** for other modules (facade interfaces, records, events); all sub-packages are internal. **Spring Modulith** verifies module boundaries and cycles in a test; **ArchUnit** enforces layer rules inside modules. Full rules in [coding-conventions.md §2](../01-technology-stack/coding-conventions.md#2-java-backend-structure).
 - **Alternatives considered:** *package-by-layer* (`controllers`, `services`, … across the whole app: boundaries invisible); *Maven multi-module* (hard boundaries, but more build ceremony for one developer); *ArchUnit only*.
 - **Consequences:** ✅ Boundaries are visible and tested; modules can be extracted later. ⚠️ The word `api` means the HTTP layer, while the module's published API is its root package. This is documented to avoid confusion.
+- **Amendment (07-Dec-2026, Phase 2):** (1) `com.bakeflow.shared` is declared `@ApplicationModule(type = OPEN)`, so other modules may use its sub-packages (`shared.error`, `shared.security`, …); it must stay free of business logic. (2) A `system` module holds operational endpoints (`/api/v1/system/info`). (3) Only `spring-modulith-starter-core` and `spring-modulith-starter-test` are used. **`spring-modulith-starter-jpa` was tried and removed:** it adds the event publication registry, which needs an `event_publication` table; with `ddl-auto=validate` the application fails to start without it. It is reconsidered, with a Flyway migration for that table, when asynchronous module events are introduced (Phase 4). (4) `ArchitectureTest` enforces five rules (listed in coding-conventions §2.2).
 
 ## ADR-021 – No Lombok; Java records for DTOs
 
@@ -377,6 +381,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Use **MapStruct 1.6.x** (compile-time generated mappers, Spring component model), configured so that **unmapped target properties are compile errors**. Mappers live in each module's `application` package.
 - **Alternatives considered:** *hand-written mappers* (no dependency, repetitive); *ModelMapper* (reflection-based, runtime errors).
 - **Consequences:** ✅ Fast, type-safe mapping. ⚠️ An open report of a bean-creation issue on Spring Boot 4.0.2 must be checked in the Phase 2 spike; fallback is hand-written mappers.
+- **Amendment (07-Dec-2026, Phase 2):** MapStruct **1.6.3** and `mapstruct-processor` are configured with `-Amapstruct.defaultComponentModel=spring` and `-Amapstruct.unmappedTargetPolicy=ERROR`, and the project builds on Spring Boot 4.1.3. The compiler warns that these options are unused, because no mapper exists yet. The first mapper (module 3.2) is the remaining compatibility check; the fallback is unchanged.
 
 ## ADR-023 – JWT with Spring Security Resource Server (Nimbus), not JJWT
 
@@ -404,6 +409,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Use **ShedLock** with its JDBC lock provider (a `shedlock` table in MySQL) on every `@Scheduled` job, from module 3.6 onward. Jobs are also written to be **idempotent**, so a repeated run causes no harm.
 - **Alternatives considered:** *no locking* (fine for one instance, unsafe later); *Quartz clustered scheduler* (heavier); *database advisory locks written by hand*.
 - **Consequences:** ✅ Safe horizontal scaling. ⚠️ ShedLock 7.x compatibility with Spring Boot 4.1 must be confirmed in the Phase 2 spike.
+- **Amendment (07-Dec-2026, Phase 2):** ShedLock **7.11.0** (07-Nov-2026) is the chosen version. It is not added in Phase 2 because no scheduled job exists; it is added, with the `shedlock` table migration and a test, in module 3.6.
 
 ## ADR-026 – Single React SPA built with Vite, not Next.js
 
@@ -428,6 +434,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** `/api/v1` prefix; plural `kebab-case` resources; branch-scoped URLs `/api/v1/branches/{branchId}/…` with server-side verification; organization taken from the token, never the URL; `camelCase` JSON; **money as decimal strings**; ISO-8601 **UTC** timestamps; `YYYY-MM-DD` business dates; zero-based pagination with a fixed page envelope; **RFC 9457 Problem Details** errors extended with `code`, `traceId` and `errors`; `Idempotency-Key` header; **404 for resources of another organization** (no existence leak). Full rules in [coding-conventions.md §5](../01-technology-stack/coding-conventions.md#5-rest-api-conventions).
 - **Alternatives considered:** *money as JSON numbers* (risk of binary floating-point rounding in JavaScript); *custom error envelope* (non-standard); *GraphQL* (more flexible queries, more complexity).
 - **Consequences:** ✅ Predictable APIs; standard error format supported by Spring. ⚠️ The frontend must parse money strings for display, and never for authoritative arithmetic.
+- **Amendment (07-Dec-2026, Phase 2, accepted deviation):** the Problem Details `type` is a URN, **`urn:bakeflow:problem:<code-in-kebab-case>`** (for example `urn:bakeflow:problem:shared-validation-failed`), instead of an `https` URL, because there is no public documentation site to point to. Shared codes are prefixed `SHARED_`. Full format: [error-response-format.md](../04-api-documentation/error-response-format.md).
 
 ## ADR-029 – Database naming conventions and Flyway versioning
 
@@ -469,6 +476,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Use **Spring Mail** (SMTP) behind a small `EmailSender` interface. In development and tests, emails go to **Mailpit** (SMTP on port 1025, web inbox on port 8025). The production SMTP provider is chosen in step 1.7. Emails are sent **after** the transaction commits (transactional event listener), never inside stock-locking transactions.
 - **Alternatives considered:** *a provider's HTTP API SDK directly* (ties code to one vendor); *MailHog* (unmaintained; Mailpit is its active successor).
 - **Consequences:** ✅ Safe local testing; provider-independent. ⚠️ Production deliverability (SPF, DKIM, DMARC) must be set up in step 1.7.
+- **Amendment (07-Dec-2026, Phase 2 plan C4):** the Mailpit container is **not** in the Phase 2 `docker-compose.yml`. It is added in **module 3.9** together with the first email (password reset), so no unused service runs before then.
 
 ## ADR-034 – Razorpay integration through the official Java SDK behind PaymentGateway
 
