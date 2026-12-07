@@ -3,6 +3,7 @@ package com.bakeflow.auth.infrastructure.persistence;
 import com.bakeflow.auth.domain.SessionRevocationReason;
 import com.bakeflow.auth.domain.StaffSession;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -36,6 +37,19 @@ public interface StaffSessionRepository extends Repository<StaffSession, Long> {
             @Param("organizationId") long organizationId,
             @Param("reason") SessionRevocationReason reason,
             @Param("now") Instant now);
+
+    /** Not revoked and not expired, newest first. */
+    @Query("select s from StaffSession s where s.staffUser.id = :staffUserId and s.revokedAt is null"
+            + " and s.expiresAt > :now order by s.createdAt desc")
+    List<StaffSession> findActive(@Param("staffUserId") long staffUserId, @Param("now") Instant now);
+
+    @Query("select s from StaffSession s where s.id = :id and s.staffUser.id = :staffUserId")
+    Optional<StaffSession> findByIdAndStaffUserId(@Param("id") long id, @Param("staffUserId") long staffUserId);
+
+    /** Active session count per staff member of an organization: rows of [staffUserId, count]. */
+    @Query("select s.staffUser.id, count(s) from StaffSession s where s.staffUser.organizationId = :organizationId"
+            + " and s.revokedAt is null and s.expiresAt > :now group by s.staffUser.id")
+    List<Object[]> countActiveByOrganization(@Param("organizationId") long organizationId, @Param("now") Instant now);
 
     @Query("select count(s) from StaffSession s where s.staffUser.id = :staffUserId and s.revokedAt is null"
             + " and s.expiresAt > :now")

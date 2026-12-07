@@ -1,6 +1,6 @@
 # BakeFlow – Staff API (employee management)
 
-> **Module:** 3.2 `organization` (accounts via auth's `StaffAccountApi`) · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-03, FR-BR-38, BR-14, BR-15, NFR-13, NFR-14 · **Decisions:** ADR-035, ADR-047, ADR-050, ADR-051 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes)
+> **Module:** 3.2 `organization` (accounts via auth's `StaffAccountApi`) · **Status:** Implemented 08-Dec-2026 (3.2 slice 4) · **Requirements:** FR-ADM-03, FR-BR-38, BR-14, BR-15, NFR-13, NFR-14 · **Decisions:** ADR-035, ADR-047, ADR-050, ADR-051 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes)
 
 ## Table of Contents
 
@@ -174,6 +174,22 @@ Active sessions only (not revoked, not expired), newest first. `200 [SessionResp
 ### POST /staff/{staffId}/sessions/{sessionId}/revoke · /sessions/revoke-all
 
 `204`. Revoking a session of another staff member through the wrong `staffId` path → `404`.
+
+### Implementation notes (3.2 slice 4)
+
+| Topic | Behaviour |
+|-------|-----------|
+| Order of checks | Authentication → permission (before the body is read, TD-21) → staff visible? (`404`) → self (`422`) → rank (`403`) → manager's branches (`403`) → role/branch fit (`422`) → last ORG_ADMIN (`422`) |
+| `organizationId` on create | Non-SUPER_ADMIN: must be absent (`400`). SUPER_ADMIN: required for organization roles, absent for `SUPER_ADMIN`; unknown organization → `400` (`organizationId`: "does not exist"); inactive organization → `403 ORGANIZATION_INACTIVE` |
+| `email` already used by another account | `400`, field `email`: "is already used by another account" |
+| `PUT …/role` to the same role | `400`, field `roleCode`: "is already the staff member's role" (no sessions revoked) |
+| Platform ↔ organization role | `SUPER_ADMIN` cannot become an organization role and vice versa → `422 ORGANIZATION_INVALID_BRANCH_ASSIGNMENT` |
+| `branchIds` omitted on `PUT …/role` | Current assignments kept; the new role must fit them |
+| `PUT …/branches` | Increments the staff member's `version` (optimistic locking covers assignments) |
+| Deactivate an inactive / reactivate an active staff member | `409 SHARED_CONFLICT` |
+| `GET /staff` | Filters and sort (`fullName`, `username`, `createdAt`, `lastLoginAt`) are applied in memory over the organization's staff (≤ 50, AS-30); other sort fields → `400` |
+| Last ORG_ADMIN | Only for an **active** organization (ADR-047); organization row locked first, active admins counted with a locking read (`FOR SHARE`); `LastOrgAdminConcurrencyIT` |
+| Temporary password | `crumpet-lagoon-velvet-orbit-42` format, 18–42 characters, from the 7,772 usable EFF words (ADR-051) |
 
 ## 5. Audit
 

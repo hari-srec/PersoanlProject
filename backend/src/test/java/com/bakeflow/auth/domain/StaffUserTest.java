@@ -74,4 +74,45 @@ class StaffUserTest {
         assertThat(staff.getPasswordChangedAt()).isEqualTo(later);
         assertThat(staff.isPasswordChangeRequired()).isFalse();
     }
+
+    @org.junit.jupiter.api.Test
+    void temporaryPasswordExpiresAndIsClearedByAChange() {
+        java.time.Instant now = java.time.Instant.parse("2026-12-08T05:00:00Z");
+        StaffUser staff =
+                StaffUser.create(1L, TestRoles.branchStaff(), "meena.v", "Meena", null, "{bcrypt}x", now, false);
+
+        staff.issueTemporaryPassword("{bcrypt}temp", now, now.plusSeconds(72 * 3600));
+
+        org.assertj.core.api.Assertions.assertThat(staff.isPasswordChangeRequired())
+                .isTrue();
+        org.assertj.core.api.Assertions.assertThat(staff.isTemporaryPasswordExpiredAt(now.plusSeconds(72 * 3600 - 1)))
+                .isFalse();
+        org.assertj.core.api.Assertions.assertThat(staff.isTemporaryPasswordExpiredAt(now.plusSeconds(72 * 3600)))
+                .isTrue();
+        staff.changePassword("{bcrypt}own", now.plusSeconds(60));
+        org.assertj.core.api.Assertions.assertThat(staff.getTemporaryPasswordExpiresAt())
+                .isNull();
+        org.assertj.core.api.Assertions.assertThat(staff.isTemporaryPasswordExpiredAt(now.plusSeconds(999_999)))
+                .isFalse();
+    }
+
+    @org.junit.jupiter.api.Test
+    void profileRoleAndStatusChanges() {
+        StaffUser staff = StaffUser.create(
+                1L, TestRoles.branchStaff(), "meena.v", "Meena", null, "{bcrypt}x", java.time.Instant.EPOCH, false);
+
+        staff.updateProfile(" Meena V ", " Meena@Example.IN ");
+        staff.deactivate();
+
+        org.assertj.core.api.Assertions.assertThat(staff.getFullName()).isEqualTo("Meena V");
+        org.assertj.core.api.Assertions.assertThat(staff.getEmail()).isEqualTo("meena@example.in");
+        org.assertj.core.api.Assertions.assertThat(staff.isActive()).isFalse();
+        staff.reactivate();
+        org.assertj.core.api.Assertions.assertThat(staff.isActive()).isTrue();
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> staff.changeRole(TestRoles.superAdmin()))
+                .withMessageContaining("platform and organization");
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> staff.updateProfile(" ", null));
+    }
 }

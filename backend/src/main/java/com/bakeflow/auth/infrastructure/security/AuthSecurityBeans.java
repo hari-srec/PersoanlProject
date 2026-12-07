@@ -2,6 +2,7 @@ package com.bakeflow.auth.infrastructure.security;
 
 import com.bakeflow.auth.domain.LockoutPolicy;
 import com.bakeflow.auth.domain.PasswordPolicy;
+import java.security.SecureRandom;
 import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -33,6 +34,12 @@ public class AuthSecurityBeans {
     LockoutPolicy lockoutPolicy(AuthProperties properties) {
         AuthProperties.Lockout lockout = properties.lockout();
         return new LockoutPolicy(lockout.maxFailures(), lockout.window(), lockout.duration());
+    }
+
+    /** ADR-051: EFF words + SecureRandom. */
+    @Bean
+    TemporaryPasswordGenerator temporaryPasswordGenerator() {
+        return new TemporaryPasswordGenerator(EffWordList.load(), new SecureRandom());
     }
 
     @Bean

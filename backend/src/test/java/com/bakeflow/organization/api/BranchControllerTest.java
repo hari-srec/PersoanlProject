@@ -21,6 +21,7 @@ import com.bakeflow.organization.api.dto.BranchResponse;
 import com.bakeflow.organization.api.dto.OpeningHoursDto;
 import com.bakeflow.organization.application.BranchAccessService;
 import com.bakeflow.organization.application.BranchService;
+import com.bakeflow.organization.application.StaffManagementService;
 import com.bakeflow.organization.domain.OrganizationErrorCode;
 import com.bakeflow.shared.error.BusinessRuleException;
 import com.bakeflow.shared.error.ForbiddenException;
@@ -91,6 +92,9 @@ class BranchControllerTest {
 
     @MockitoBean
     BranchService branches;
+
+    @MockitoBean
+    StaffManagementService staff;
 
     /** Bean "branchAccess": the interceptor's BranchScopeGuard and method security's second layer. */
     @MockitoBean(name = "branchAccess")

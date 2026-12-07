@@ -33,6 +33,7 @@ public class StaffAuthenticationService {
     static final String REASON_WRONG_PASSWORD = "WRONG_PASSWORD";
     static final String REASON_ACCOUNT_LOCKED = "ACCOUNT_LOCKED";
     static final String REASON_ACCOUNT_INACTIVE = "ACCOUNT_INACTIVE";
+    static final String REASON_TEMPORARY_PASSWORD_EXPIRED = "TEMPORARY_PASSWORD_EXPIRED";
     private static final String STAFF_USER = "STAFF_USER";
     private static final String STAFF_SESSION = "STAFF_SESSION";
 
@@ -127,6 +128,16 @@ public class StaffAuthenticationService {
                                                 .toString()))
                         .withSummary("Account locked after repeated failed logins"));
             }
+            return new LoginOutcome.Failed();
+        }
+
+        if (staff.isTemporaryPasswordExpiredAt(now)) {
+            // right password, but the temporary password expired (ADR-051): generic failure, no lockout counting
+            auditFailure(
+                    staffId,
+                    staff.getOrganizationId(),
+                    REASON_TEMPORARY_PASSWORD_EXPIRED,
+                    Map.of("reason", REASON_TEMPORARY_PASSWORD_EXPIRED));
             return new LoginOutcome.Failed();
         }
 

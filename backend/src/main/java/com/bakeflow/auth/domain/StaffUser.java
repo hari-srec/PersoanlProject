@@ -129,8 +129,7 @@ public class StaffUser extends BaseEntity {
         if (fullName.isBlank() || fullName.length() > 150) {
             throw new IllegalArgumentException("fullName must be 1-150 characters");
         }
-        String normalisedEmail =
-                email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
+        String normalisedEmail = normaliseEmail(email);
         return new StaffUser(
                 organizationId,
                 role,
@@ -153,6 +152,55 @@ public class StaffUser extends BaseEntity {
         this.passwordChangedAt = now;
         this.passwordChangeRequired = false;
         this.temporaryPasswordExpiresAt = null;
+    }
+
+    /**
+     * Sets a server-generated temporary password (ADR-051): must be changed at the next login and expires at
+     * {@code expiresAt}.
+     */
+    public void issueTemporaryPassword(String passwordHash, Instant now, Instant expiresAt) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+        this.passwordChangedAt = now;
+        this.passwordChangeRequired = true;
+        this.temporaryPasswordExpiresAt = expiresAt;
+    }
+
+    /** True when an unused temporary password has expired (login is then refused). */
+    public boolean isTemporaryPasswordExpiredAt(Instant now) {
+        return passwordChangeRequired
+                && temporaryPasswordExpiresAt != null
+                && !now.isBefore(temporaryPasswordExpiresAt);
+    }
+
+    /** Name and email; the username never changes (OQ-47). */
+    public void updateProfile(String fullName, @Nullable String email) {
+        if (fullName.isBlank() || fullName.length() > 150) {
+            throw new IllegalArgumentException("fullName must be 1-150 characters");
+        }
+        this.fullName = fullName.trim();
+        this.email = normaliseEmail(email);
+    }
+
+    /** A new role of the same kind: platform roles (no organization) and organization roles never swap. */
+    public void changeRole(Role newRole) {
+        boolean systemRole = newRole.getScope() == RoleScope.SYSTEM;
+        if (systemRole != (organizationId == null)) {
+            throw new IllegalArgumentException("Cannot change between platform and organization roles");
+        }
+        this.role = newRole;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
+
+    public void reactivate() {
+        this.active = true;
+    }
+
+    /** Lower case, trimmed; blank becomes {@code null}. */
+    public static @Nullable String normaliseEmail(@Nullable String email) {
+        return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     /** True while {@code now} is before {@code lockedUntil}. */

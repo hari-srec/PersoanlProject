@@ -7,8 +7,10 @@ import com.bakeflow.organization.api.dto.BranchResponse;
 import com.bakeflow.organization.api.dto.BranchSummaryResponse;
 import com.bakeflow.organization.api.dto.BranchUpdateRequest;
 import com.bakeflow.organization.api.dto.OpeningHoursRequest;
+import com.bakeflow.organization.api.dto.StaffSummaryResponse;
 import com.bakeflow.organization.api.dto.VersionRequest;
 import com.bakeflow.organization.application.BranchService;
+import com.bakeflow.organization.application.StaffManagementService;
 import com.bakeflow.shared.security.InactiveBranchAllowed;
 import com.bakeflow.shared.security.RequiresBranchPermission;
 import com.bakeflow.shared.security.RequiresBranchWritePermission;
@@ -39,9 +41,11 @@ public class BranchController {
     static final String BASE = "/api/v1/branches";
 
     private final BranchService branches;
+    private final StaffManagementService staff;
 
-    public BranchController(BranchService branches) {
+    public BranchController(BranchService branches, StaffManagementService staff) {
         this.branches = branches;
+        this.staff = staff;
     }
 
     @GetMapping
@@ -108,5 +112,13 @@ public class BranchController {
             @PathVariable long branchId,
             @Valid @RequestBody VersionRequest body) {
         return branches.reactivate(caller, branchId, body.version());
+    }
+
+    @GetMapping("/{branchId}/staff")
+    @RequiresBranchPermission(OrganizationPermissions.ORGANIZATION_STAFF_VIEW)
+    @Operation(summary = "Staff assigned to the branch (active and inactive)")
+    public List<StaffSummaryResponse> staff(
+            @AuthenticationPrincipal AuthenticatedStaff caller, @PathVariable long branchId) {
+        return staff.listOfBranch(caller, branchId);
     }
 }
