@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.3</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -22,11 +22,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Versions NOT managed by Spring Boot: pinned exactly, released on or before 22-Nov-2026 (ADR-017) -->
-        <spring-modulith.version>2.1.3</spring-modulith.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
         <springdoc.version>3.2.1</springdoc.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <!-- Must match the ArchUnit core that Spring Modulith pulls in (spring-modulith-core 2.1.3 -> archunit 1.4.2). -->
-        <archunit.version>1.4.2</archunit.version>
+        <archunit.version>1.5.1</archunit.version>
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
