@@ -8,8 +8,9 @@
 2. [Table Index](#2-table-index)
 3. [Module: audit](#3-module-audit)
 4. [Module: auth (3.1)](#4-module-auth-31)
-5. [Test-Only Tables](#5-test-only-tables)
-6. [Flyway Migration History](#6-flyway-migration-history)
+5. [Module: organization (3.2 – designed, not yet implemented)](#5-module-organization-32--designed-not-yet-implemented)
+6. [Test-Only Tables](#6-test-only-tables)
+7. [Flyway Migration History](#7-flyway-migration-history)
 
 ---
 
@@ -33,6 +34,11 @@
 | [`staff_user`](#staff_user) | auth | Mutable | `V202612071040__auth_create_staff_user.sql` | FR-ADM-13, NFR-13, NFR-19 |
 | [`staff_session`](#staff_session) | auth | Security record | `V202612071050__auth_create_staff_session.sql` | NFR-14 |
 | [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | `V202612071055__auth_create_staff_refresh_token.sql` | NFR-14 |
+| [`organization`](#organization) | organization | Mutable (tenant root) | 3.2 (designed) | FR-ADM-01, AS-02, AS-04 |
+| [`organization_setting`](#organization_setting) | organization | Mutable | 3.2 (designed) | FR-ADM-16 |
+| [`branch`](#branch) | organization | Mutable | 3.2 (designed) | FR-ADM-02 |
+| [`branch_opening_hours`](#branch_opening_hours) | organization | Mutable | 3.2 (designed) | FR-ADM-02, AS-32 |
+| [`staff_branch_assignment`](#staff_branch_assignment) | organization | Relation | 3.2 (designed) | FR-ADM-03, FR-BR-38, BR-14 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -330,7 +336,225 @@ Added by a new migration (applied migrations are never edited). The actor key ga
 
 ---
 
-## 5. Test-Only Tables
+## 5. Module: organization (3.2 – designed, not yet implemented)
+
+> **Status:** DESIGN, pending owner review (07-Dec-2026). Decisions: [ADR-044](../02-system-design/design-decisions.md#adr-044--organization-settings-as-typed-columns-in-one-row-per-organization) – [ADR-053](../02-system-design/design-decisions.md#adr-053--audit_log-stays-without-foreign-keys). Access model: [branch-access-control.md](../06-security/branch-access-control.md).
+
+### 5.1 ER diagram
+
+```mermaid
+erDiagram
+    organization ||--|| organization_setting : "has"
+    organization ||--o{ branch : "operates"
+    branch ||--|{ branch_opening_hours : "opens (7 rows)"
+    organization ||--o{ staff_user : "employs (FK added in 3.2)"
+    staff_user ||--o{ staff_branch_assignment : "works in"
+    branch ||--o{ staff_branch_assignment : "is staffed by"
+    role ||--o{ staff_user : "is held by"
+
+    organization {
+        BIGINT id PK
+        VARCHAR legal_name
+        VARCHAR display_name
+        CHAR gstin UK "15 chars, state 33"
+        CHAR state_code "33 = Tamil Nadu"
+        BOOLEAN is_active
+    }
+    organization_setting {
+        BIGINT id PK
+        BIGINT organization_id UK, FK
+        INT adjustment_approval_qty_threshold "5"
+        DECIMAL adjustment_approval_value_threshold "500.00"
+        INT checkout_reservation_minutes "15"
+        INT online_sale_cutoff_minutes "120"
+        VARCHAR no_show_refund_policy "FULL_REFUND"
+        DECIMAL no_show_refund_percent "only for PARTIAL_REFUND"
+    }
+    branch {
+        BIGINT id PK
+        BIGINT organization_id FK
+        CHAR code "ANN, unique per org, immutable"
+        VARCHAR name
+        BOOLEAN has_pickup
+        BOOLEAN has_delivery
+        BOOLEAN is_active
+    }
+    branch_opening_hours {
+        BIGINT id PK
+        BIGINT branch_id FK
+        TINYINT day_of_week "1 = Monday"
+        TIME opens_at "IST"
+        TIME closes_at "IST"
+        BOOLEAN is_closed
+    }
+    staff_branch_assignment {
+        BIGINT id PK
+        BIGINT organization_id "composite FKs"
+        BIGINT staff_user_id FK
+        BIGINT branch_id FK
+    }
+    staff_user {
+        BIGINT id PK
+        BIGINT organization_id FK
+        DATETIME temporary_password_expires_at "new in 3.2"
+    }
+    role {
+        BIGINT id PK
+        VARCHAR code UK
+    }
+```
+
+### organization
+
+A bakery business (tenant). One in the MVP (AS-02), but every query is organization-scoped (NFR-34, ADR-049).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `legal_name` | `VARCHAR(200)` | N | – | Registered legal name, printed on invoices |
+| `display_name` | `VARCHAR(150)` | N | – | Trading name shown in the app, for example `Chennai Delights Bakery` |
+| `gstin` | `CHAR(15)` | N | – | GST identification number (AS-04: one GSTIN, Tamil Nadu). Format and check digit validated by the application |
+| `state_code` | `CHAR(2)` | N | `'33'` | GST state code; `33` = Tamil Nadu (AS-03). Must equal the first two characters of `gstin` |
+| `state_name` | `VARCHAR(50)` | N | `'Tamil Nadu'` | Printed with the address |
+| `address_line1` | `VARCHAR(150)` | N | – | Registered address |
+| `address_line2` | `VARCHAR(150)` | Y | – | |
+| `city` | `VARCHAR(80)` | N | – | |
+| `pincode` | `CHAR(6)` | N | – | Indian PIN code, six digits |
+| `phone` | `VARCHAR(15)` | N | – | E.164, for example `+914423456789` |
+| `email` | `VARCHAR(254)` | N | – | Contact email, lower case |
+| `is_active` | `BOOLEAN` | N | `TRUE` | Inactive organizations: staff cannot log in or refresh (ADR-050, OQ-46) |
+| `created_at`, `created_by`, `updated_at`, `updated_by`, `version` | standard | N | – | Mutable-table columns |
+
+| Constraint / index | Rule |
+|--------------------|------|
+| `pk_organization` | `id` |
+| `uk_organization_gstin` | `gstin` unique (one GSTIN belongs to one business) |
+| `ck_organization_gstin_format` | `REGEXP_LIKE(gstin, '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$', 'c')` |
+| `ck_organization_gstin_state` | `LEFT(gstin, 2) = state_code` |
+| `ck_organization_state_code` | `REGEXP_LIKE(state_code, '^[0-9]{2}$', 'c')` |
+| `ck_organization_pincode` | `REGEXP_LIKE(pincode, '^[1-9][0-9]{5}$', 'c')` |
+
+Note: the organization table itself has no `organization_id` (it is the tenant root, coding-conventions §4.2).
+
+### organization_setting
+
+Exactly one row per organization, created with it (ADR-044). Read by later modules through `OrganizationSettingsApi`.
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | → `organization.id`; one row per organization |
+| `adjustment_approval_qty_threshold` | `INT` | N | `5` | Stock adjustments (increase or decrease) **above** this many units need manager approval (AS-54, OQ-13, OQ-23). Used from 3.6 |
+| `adjustment_approval_value_threshold` | `DECIMAL(12,2)` | N | `500.00` | … or above this value in ₹ (at standard unit cost). Used from 3.6 |
+| `checkout_reservation_minutes` | `INT` | N | `15` | How long checkout holds stock before payment (AS-13, OQ-10). Used from 3.10 |
+| `online_sale_cutoff_minutes` | `INT` | N | `120` | A batch is not offered online if it expires within this many minutes (AS-27). Used from 3.9 |
+| `no_show_refund_policy` | `VARCHAR(30)` | N | `'FULL_REFUND'` | `FULL_REFUND`, `PARTIAL_REFUND` or `NO_REFUND` (AS-32, OQ-04; MVP default full refund). Used from 3.11 |
+| `no_show_refund_percent` | `DECIMAL(5,2)` | Y | – | Percentage refunded; **required for and only for** `PARTIAL_REFUND` |
+| `created_at`, `created_by`, `updated_at`, `updated_by`, `version` | standard | N | – | `version` gives optimistic locking for concurrent admin edits |
+
+| Constraint / index | Rule |
+|--------------------|------|
+| `pk_organization_setting` | `id` |
+| `uk_organization_setting_organization_id` | `organization_id` unique |
+| `fk_organization_setting_organization_id` | → `organization(id)` |
+| `ck_organization_setting_qty_threshold` | `adjustment_approval_qty_threshold BETWEEN 0 AND 10000` |
+| `ck_organization_setting_value_threshold` | `adjustment_approval_value_threshold BETWEEN 0 AND 1000000` |
+| `ck_organization_setting_reservation_minutes` | `checkout_reservation_minutes BETWEEN 5 AND 60` |
+| `ck_organization_setting_online_cutoff` | `online_sale_cutoff_minutes BETWEEN 0 AND 1440` |
+| `ck_organization_setting_no_show_policy` | `no_show_refund_policy IN ('FULL_REFUND','PARTIAL_REFUND','NO_REFUND')` |
+| `ck_organization_setting_no_show_percent` | `(no_show_refund_policy = 'PARTIAL_REFUND') = (no_show_refund_percent IS NOT NULL) AND (no_show_refund_percent IS NULL OR no_show_refund_percent > 0 AND no_show_refund_percent < 100)` |
+
+### branch
+
+A shop of the organization. Never hard-deleted (deactivated).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | → `organization.id` |
+| `code` | `CHAR(3)` | N | – | Three capital letters, for example `ANN`. Prefix of invoice and credit note numbers (ADR-010). **Unique per organization including inactive branches, never reused, immutable** (ADR-045) |
+| `name` | `VARCHAR(100)` | N | – | For example `Anna Nagar` (also a blocked password word, ADR-050) |
+| `address_line1` | `VARCHAR(150)` | N | – | |
+| `address_line2` | `VARCHAR(150)` | Y | – | |
+| `city` | `VARCHAR(80)` | N | – | |
+| `pincode` | `CHAR(6)` | N | – | |
+| `phone` | `VARCHAR(15)` | N | – | E.164 |
+| `has_pickup` | `BOOLEAN` | N | `TRUE` | Offers online orders for pickup (FR-ADM-02) |
+| `has_delivery` | `BOOLEAN` | N | `FALSE` | Delivery is not in the MVP (OS-05/06); kept for later |
+| `is_active` | `BOOLEAN` | N | `TRUE` | Inactive branches: no access for branch roles; no new business (later modules) |
+| `created_at`, `created_by`, `updated_at`, `updated_by`, `version` | standard | N | – | |
+
+| Constraint / index | Rule |
+|--------------------|------|
+| `pk_branch` | `id` |
+| `uk_branch_organization_id_code` | (`organization_id`, `code`) unique |
+| `uk_branch_organization_id_name` | (`organization_id`, `name`) unique |
+| `uk_branch_organization_id_id` | (`organization_id`, `id`) unique – target of composite foreign keys (ADR-049) |
+| `fk_branch_organization_id` | → `organization(id)` |
+| `ck_branch_code_format` | `REGEXP_LIKE(code, '^[A-Z]{3}$', 'c')` |
+| `ck_branch_pincode` | `REGEXP_LIKE(pincode, '^[1-9][0-9]{5}$', 'c')` |
+
+### branch_opening_hours
+
+Weekly schedule (ADR-046): exactly seven rows per branch, created with the branch and updated in place.
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `branch_id` | `BIGINT` | N | – | → `branch.id` |
+| `day_of_week` | `TINYINT` | N | – | ISO day: 1 = Monday … 7 = Sunday |
+| `is_closed` | `BOOLEAN` | N | `FALSE` | Closed all day |
+| `opens_at` | `TIME` | Y | – | Local IST time; `NULL` when closed |
+| `closes_at` | `TIME` | Y | – | Local IST time, after `opens_at` (no overnight opening); `NULL` when closed. No-show cancellation runs at this time (AS-32) |
+| `created_at`, `created_by`, `updated_at`, `updated_by`, `version` | standard | N | – | |
+
+| Constraint / index | Rule |
+|--------------------|------|
+| `pk_branch_opening_hours` | `id` |
+| `uk_branch_opening_hours_branch_id_day_of_week` | (`branch_id`, `day_of_week`) unique |
+| `fk_branch_opening_hours_branch_id` | → `branch(id)` |
+| `ck_branch_opening_hours_day` | `day_of_week BETWEEN 1 AND 7` |
+| `ck_branch_opening_hours_times` | `(is_closed AND opens_at IS NULL AND closes_at IS NULL) OR (NOT is_closed AND opens_at IS NOT NULL AND closes_at IS NOT NULL AND opens_at < closes_at)` |
+
+### staff_branch_assignment
+
+Which branches a staff member works in (the brief's "user_branch_mapping"). One role per staff user applies to all assigned branches (OQ-28). Rows are deleted on unassignment; the history is in `audit_log`.
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Same organization as staff and branch; enforced by composite foreign keys |
+| `staff_user_id` | `BIGINT` | N | – | → `staff_user.id` |
+| `branch_id` | `BIGINT` | N | – | → `branch.id` |
+| `created_at` | `DATETIME(6)` | N | – | UTC |
+| `created_by` | `VARCHAR(64)` | N | – | Actor key |
+
+| Constraint / index | Rule |
+|--------------------|------|
+| `pk_staff_branch_assignment` | `id` |
+| `uk_staff_branch_assignment_staff_user_id_branch_id` | (`staff_user_id`, `branch_id`) unique |
+| `fk_staff_branch_assignment_org_staff` | (`organization_id`, `staff_user_id`) → `staff_user(organization_id, id)` |
+| `fk_staff_branch_assignment_org_branch` | (`organization_id`, `branch_id`) → `branch(organization_id, id)` |
+| `idx_staff_branch_assignment_branch_id` | `branch_id` – "who works in this branch" |
+| `idx_staff_branch_assignment_org_staff` / `_org_branch` | indexes backing the composite foreign keys |
+
+### 5.2 Changes to existing tables (3.2)
+
+| Table | Change | Reason |
+|-------|--------|--------|
+| `staff_user` | Add `fk_staff_user_organization_id` → `organization(id)` | Planned in ADR-035 |
+| `staff_user` | Add unique key `uk_staff_user_organization_id_id` (`organization_id`, `id`) | Target of the composite foreign key from `staff_branch_assignment` |
+| `staff_user` | Add `temporary_password_expires_at DATETIME(6) NULL` | ADR-051: temporary passwords expire after 72 hours |
+| `audit_log` | **No change** – no foreign keys | ADR-053 (closes TD-04) |
+| `staff_session.revoked_reason` | Already allows `ACCOUNT_DEACTIVATED`, `ROLE_CHANGED`, `ADMIN_REVOKED` | Used from 3.2 |
+
+### 5.3 Data volumes (AS-30)
+
+1 organization, up to 10 branches (70 opening-hours rows), 50 staff, about 60 assignments. No partitioning or special indexing needed.
+
+---
+
+## 6. Test-Only Tables
 
 Created only in the test database from `src/test/resources/db/testmigration`, which is added to the Flyway locations only by `application-test.yml`. They never exist in development or production.
 
@@ -340,7 +564,7 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 
 ---
 
-## 6. Flyway Migration History
+## 7. Flyway Migration History
 
 | Version | File | Module | Description |
 |---------|------|--------|-------------|

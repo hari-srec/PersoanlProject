@@ -111,6 +111,10 @@ documentation/
 | [Authentication and authorization](06-security/authentication-and-authorization.md) | 06-security | 3.1 design |
 | [Permission matrix](06-security/permission-matrix.md) | 06-security | 3.1 design, grows per module |
 | [3.1 implementation plan](09-phase-tracking/plans/3.1-auth-implementation-plan.md) | 09-phase-tracking | 3.1 design |
+| [Organization API](04-api-documentation/organization-api.md), [Branch API](04-api-documentation/branch-api.md), [Staff API](04-api-documentation/staff-api.md) | 04-api-documentation | 3.2 design |
+| [Organization workflows](05-business-workflows/organization-workflows.md) | 05-business-workflows | 3.2 design |
+| [Branch access control](06-security/branch-access-control.md) | 06-security | 3.2 design |
+| [3.2 implementation plan](09-phase-tracking/plans/3.2-organization-implementation-plan.md) | 09-phase-tracking | 3.2 design |
 | [Implementation status](09-phase-tracking/implementation-status.md) | 09-phase-tracking | 1.1 |
 | [Technical debt register](09-phase-tracking/technical-debt.md) | 09-phase-tracking | 1.1 |
 

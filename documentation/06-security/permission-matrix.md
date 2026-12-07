@@ -10,9 +10,10 @@ This is the **reviewed source of truth** for which role holds which permission. 
 2. [Roles](#2-roles)
 3. [Permissions in Effect (3.1)](#3-permissions-in-effect-31)
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
-5. [Planned Permission Families (indicative)](#5-planned-permission-families-indicative)
-6. [How a Module Adds Permissions](#6-how-a-module-adds-permissions)
-7. [Rules](#7-rules)
+5. [Module 3.2 – Designed Permissions (pending review)](#5-module-32--designed-permissions-pending-review)
+6. [Planned Permission Families (indicative)](#6-planned-permission-families-indicative)
+7. [How a Module Adds Permissions](#7-how-a-module-adds-permissions)
+8. [Rules](#8-rules)
 
 ---
 
@@ -57,16 +58,66 @@ Actions that need **no permission**, because their protection is the credential 
 
 Every future endpoint gets a row here in its module's design step.
 
-## 5. Planned Permission Families (indicative)
+## 5. Module 3.2 – Designed Permissions (pending review)
 
-**Not seeded in 3.1.** Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
+**Status: DESIGN (07-Dec-2026).** Seeded by `V…__organization_seed_permissions.sql` once approved. Scope rules (organization, branch assignment, who-manages-whom) apply on top: [branch-access-control.md](branch-access-control.md).
+
+### 5.1 Permissions
+
+| Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
+|------------|-------------|:-:|:-:|:-:|:-:|
+| `ORGANIZATION_ORGANIZATION_MANAGE` | Create, view, edit, deactivate organizations; read-only branch list of any organization (platform) | ✅ | — | — | — |
+| `ORGANIZATION_PROFILE_VIEW` | View own organization's profile | — | ✅ | ✅ | ✅ |
+| `ORGANIZATION_PROFILE_MANAGE` | Edit own organization's profile (including GSTIN, audited) | — | ✅ | — | — |
+| `ORGANIZATION_SETTINGS_VIEW` | View organization settings | — | ✅ | ✅ | — |
+| `ORGANIZATION_SETTINGS_MANAGE` | Edit organization settings | — | ✅ | — | — |
+| `ORGANIZATION_BRANCH_VIEW` | View branches (branch roles: assigned branches only) | — | ✅ | ✅ | ✅ |
+| `ORGANIZATION_BRANCH_MANAGE` | Create, edit, set opening hours, deactivate, reactivate branches | — | ✅ | — | — |
+| `ORGANIZATION_STAFF_VIEW` | View staff (managers: staff of their branches) | ✅ | ✅ | ✅ | — |
+| `ORGANIZATION_STAFF_MANAGE` | Create staff, edit profile, change role, assign branches, deactivate, reactivate | ✅ | ✅ | ✅ | — |
+| `ORGANIZATION_STAFF_SECURITY_MANAGE` | Unlock, reset password, list and revoke sessions of other staff | ✅ | ✅ | ✅ | — |
+
+SUPER_ADMIN has no branch or own-organization permissions: it works through platform endpoints and the staff API with an explicit `organizationId` (OQ-42). The earlier planned code `AUTH_STAFF_MANAGE` is replaced by the three `ORGANIZATION_STAFF_*` codes (staff management lives in the organization module, ADR-050).
+
+### 5.2 Who may manage whom (ADR-047)
+
+Rows = actor, columns = target's role (current **and** new). ✅ allowed · 🔸 only BRANCH_STAFF whose branches are all the manager's, and only the manager's branches assigned · — never.
+
+| Actor ↓ / Target → | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
+|--------------------|:-:|:-:|:-:|:-:|
+| SUPER_ADMIN | ✅ (OQ-39), never self | ✅ any organization | ✅ | ✅ |
+| ORG_ADMIN | — | — (OQ-38) | ✅ own organization | ✅ own organization |
+| BRANCH_MANAGER | — | — | — (no peers) | 🔸 (OQ-40) |
+| BRANCH_STAFF | — | — | — | — |
+
+Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or deactivated; role and branches must fit (ORG_ADMIN none, branch roles ≥ 1 active branch).
+
+### 5.3 Endpoint → permission map (3.2)
+
+| Endpoint | Annotation | Permission |
+|----------|------------|------------|
+| `GET/POST /api/v1/platform/organizations`, `GET/PUT …/{organizationId}`, `POST …/deactivate`, `…/reactivate`, `GET …/branches` | `@RequiresPermission` | `ORGANIZATION_ORGANIZATION_MANAGE` |
+| `GET /api/v1/organization` | `@RequiresPermission` | `ORGANIZATION_PROFILE_VIEW` |
+| `PUT /api/v1/organization` | `@RequiresPermission` | `ORGANIZATION_PROFILE_MANAGE` |
+| `GET /api/v1/organization/settings` | `@RequiresPermission` | `ORGANIZATION_SETTINGS_VIEW` |
+| `PUT /api/v1/organization/settings` | `@RequiresPermission` | `ORGANIZATION_SETTINGS_MANAGE` |
+| `GET /api/v1/branches` | `@RequiresPermission` | `ORGANIZATION_BRANCH_VIEW` |
+| `POST /api/v1/branches` | `@RequiresPermission` | `ORGANIZATION_BRANCH_MANAGE` |
+| `GET /api/v1/branches/{branchId}` | `@RequiresBranchPermission` | `ORGANIZATION_BRANCH_VIEW` |
+| `PUT /api/v1/branches/{branchId}`, `PUT …/opening-hours`, `POST …/deactivate`, `POST …/reactivate` | `@RequiresBranchPermission` | `ORGANIZATION_BRANCH_MANAGE` |
+| `GET /api/v1/branches/{branchId}/staff` | `@RequiresBranchPermission` | `ORGANIZATION_STAFF_VIEW` |
+| `GET /api/v1/staff`, `GET /api/v1/staff/{staffId}` | `@RequiresPermission` | `ORGANIZATION_STAFF_VIEW` |
+| `POST /api/v1/staff`, `PUT /api/v1/staff/{staffId}`, `PUT …/role`, `PUT …/branches`, `POST …/deactivate`, `POST …/reactivate` | `@RequiresPermission` | `ORGANIZATION_STAFF_MANAGE` |
+| `POST /api/v1/staff/{staffId}/unlock`, `POST …/password-reset`, `GET …/sessions`, `POST …/sessions/{sessionId}/revoke`, `POST …/sessions/revoke-all` | `@RequiresPermission` | `ORGANIZATION_STAFF_SECURITY_MANAGE` |
+
+"Who manages whom" for the staff endpoints is enforced by `StaffManagementPolicy` in the service (it depends on the target, so it cannot be an annotation).
+
+## 6. Planned Permission Families (indicative)
+
+**Not seeded yet.** 3.2's permissions moved to section 5. Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
 
 | Planned permission | Module | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |--------------------|--------|:-:|:-:|:-:|:-:|
-| `ORGANIZATION_ORGANIZATION_MANAGE` | organization (3.2) | ✅ | — | — | — |
-| `ORGANIZATION_BRANCH_MANAGE` | organization (3.2) | ✅ | ✅ | — | — |
-| `ORGANIZATION_BRANCH_VIEW` | organization (3.2) | ✅ | ✅ | ✅ | ✅ |
-| `AUTH_STAFF_MANAGE` (create, deactivate, reset password, unlock) | auth via organization (3.2) | ✅ | ✅ | ✅ (own branch, BRANCH_STAFF only) | — |
 | `CATALOG_PRODUCT_MANAGE` | catalog (3.3) | — | ✅ | — | — |
 | `CATALOG_PRODUCT_VIEW` | catalog (3.3) | ✅ | ✅ | ✅ | ✅ |
 | `INVENTORY_BATCH_VIEW` | inventory (3.4) | ✅ | ✅ | ✅ | ✅ |
@@ -78,7 +129,7 @@ Every future endpoint gets a row here in its module's design step.
 
 Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` for a BRANCH_MANAGER) are limited by scope and business rules in the service, not by separate permission codes, unless the module design decides a separate code is clearer.
 
-## 6. How a Module Adds Permissions
+## 7. How a Module Adds Permissions
 
 1. **Design step:** add the permissions to section 3 (role columns filled) and the endpoints to section 4. The owner reviews.
 2. **Code:** constants in `com.bakeflow.<module>.<Module>Permissions` (root package, published), for example `public static final String INVENTORY_ADJUSTMENT_APPROVE = "INVENTORY_ADJUSTMENT_APPROVE";`.
@@ -88,7 +139,7 @@ Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` f
 
 Changing a grant later is a new migration, with the change recorded here and in the change log.
 
-## 7. Rules
+## 8. Rules
 
 1. **Explicit grants only.** No wildcard, no role hierarchy. SUPER_ADMIN holds only what is listed, so platform operators do not silently gain day-to-day branch powers (roles doc §3.1: "does not bill customers or change branch stock").
 2. **Deny by default.** A controller method without a permission annotation fails the build (ADR-042).
