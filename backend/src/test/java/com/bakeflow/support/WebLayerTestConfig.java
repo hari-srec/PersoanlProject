@@ -9,6 +9,7 @@ import com.bakeflow.auth.infrastructure.security.RolePermissionCache;
 import com.bakeflow.auth.infrastructure.security.SecurityConfig;
 import com.bakeflow.auth.infrastructure.security.SecurityContextActorProvider;
 import com.bakeflow.auth.infrastructure.security.StaffJwtAuthenticationConverter;
+import com.bakeflow.organization.OrganizationPermissions;
 import com.bakeflow.shared.config.JacksonConfig;
 import com.bakeflow.shared.security.ProblemDetailsSecurityHandler;
 import java.time.Clock;
@@ -56,18 +57,51 @@ public class WebLayerTestConfig {
         return testAuthProperties(TEST_SECRET);
     }
 
+    /** Grants as in permission-matrix.md §3 and §5.1 (verified against the database by RolePermissionMatrixIT). */
     @Bean
     RolePermissionCache rolePermissionCache() {
-        Set<String> own = Set.of(AuthPermissions.AUTH_PROFILE_VIEW_OWN, AuthPermissions.AUTH_PASSWORD_CHANGE_OWN);
-        return RolePermissionCache.of(Map.of(
-                "BRANCH_STAFF",
-                own,
-                "BRANCH_MANAGER",
-                Set.of(
-                        AuthPermissions.AUTH_PROFILE_VIEW_OWN,
-                        AuthPermissions.AUTH_PASSWORD_CHANGE_OWN,
-                        TEST_PERMISSION)));
+        return RolePermissionCache.of(GRANTS);
     }
+
+    public static final Map<String, Set<String>> GRANTS = Map.of(
+            "SUPER_ADMIN",
+            Set.of(
+                    AuthPermissions.AUTH_PROFILE_VIEW_OWN,
+                    AuthPermissions.AUTH_PASSWORD_CHANGE_OWN,
+                    OrganizationPermissions.ORGANIZATION_ORGANIZATION_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_STAFF_VIEW,
+                    OrganizationPermissions.ORGANIZATION_STAFF_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_STAFF_SECURITY_MANAGE),
+            "ORG_ADMIN",
+            Set.of(
+                    AuthPermissions.AUTH_PROFILE_VIEW_OWN,
+                    AuthPermissions.AUTH_PASSWORD_CHANGE_OWN,
+                    OrganizationPermissions.ORGANIZATION_PROFILE_VIEW,
+                    OrganizationPermissions.ORGANIZATION_PROFILE_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_SETTINGS_VIEW,
+                    OrganizationPermissions.ORGANIZATION_SETTINGS_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_BRANCH_VIEW,
+                    OrganizationPermissions.ORGANIZATION_BRANCH_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_STAFF_VIEW,
+                    OrganizationPermissions.ORGANIZATION_STAFF_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_STAFF_SECURITY_MANAGE),
+            "BRANCH_MANAGER",
+            Set.of(
+                    AuthPermissions.AUTH_PROFILE_VIEW_OWN,
+                    AuthPermissions.AUTH_PASSWORD_CHANGE_OWN,
+                    OrganizationPermissions.ORGANIZATION_PROFILE_VIEW,
+                    OrganizationPermissions.ORGANIZATION_SETTINGS_VIEW,
+                    OrganizationPermissions.ORGANIZATION_BRANCH_VIEW,
+                    OrganizationPermissions.ORGANIZATION_STAFF_VIEW,
+                    OrganizationPermissions.ORGANIZATION_STAFF_MANAGE,
+                    OrganizationPermissions.ORGANIZATION_STAFF_SECURITY_MANAGE,
+                    TEST_PERMISSION),
+            "BRANCH_STAFF",
+            Set.of(
+                    AuthPermissions.AUTH_PROFILE_VIEW_OWN,
+                    AuthPermissions.AUTH_PASSWORD_CHANGE_OWN,
+                    OrganizationPermissions.ORGANIZATION_PROFILE_VIEW,
+                    OrganizationPermissions.ORGANIZATION_BRANCH_VIEW));
 
     public static AuthProperties testAuthProperties(String secret) {
         return new AuthProperties(

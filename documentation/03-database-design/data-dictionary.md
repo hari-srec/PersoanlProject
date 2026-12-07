@@ -197,7 +197,7 @@ Fixed staff roles (AS-22). `CUSTOMER` is not a row: customers are a separate pri
 | `pk_role` | `id` |
 | `uk_role_code` | `code` unique |
 | `ck_role_code_format` | `REGEXP_LIKE(code, '^[A-Z][A-Z0-9_]*$', 'c')` |
-| `ck_role_scope` | `scope IN ('SYSTEM','ORGANIZATION','BRANCH')` |
+| `ck_role_scope` | `REGEXP_LIKE(scope, '^(SYSTEM\|ORGANIZATION\|BRANCH)$', 'c')` (case-sensitive since V202612071400, TD-20) |
 
 Seed (migration): SUPER_ADMIN (SYSTEM, 1), ORG_ADMIN (ORGANIZATION, 2), BRANCH_MANAGER (BRANCH, 3), BRANCH_STAFF (BRANCH, 4).
 
@@ -293,7 +293,7 @@ One login on one device: the refresh token "family" (ADR-037).
 |--------------------|------|
 | `pk_staff_session` | `id` |
 | `fk_staff_session_staff_user_id` | → `staff_user(id)` |
-| `ck_staff_session_revoked_reason` | `revoked_reason IS NULL OR revoked_reason IN ('LOGOUT','REUSE_DETECTED','PASSWORD_CHANGED','ACCOUNT_LOCKED','ACCOUNT_DEACTIVATED','ROLE_CHANGED','ADMIN_REVOKED')` |
+| `ck_staff_session_revoked_reason` | `revoked_reason IS NULL OR REGEXP_LIKE(revoked_reason, '^(LOGOUT\|REUSE_DETECTED\|PASSWORD_CHANGED\|ACCOUNT_LOCKED\|ACCOUNT_DEACTIVATED\|ROLE_CHANGED\|ADMIN_REVOKED)$', 'c')` (case-sensitive since V202612071400, TD-20) |
 | `ck_staff_session_revocation_consistent` | `(revoked_at IS NULL) = (revoked_reason IS NULL)` |
 | `idx_staff_session_staff_user_id_revoked_at` | (`staff_user_id`, `revoked_at`): "revoke all active sessions of user X" |
 | `idx_staff_session_expires_at` | `expires_at`: clean-up job (3.6, TD-14) |
@@ -462,7 +462,7 @@ Exactly one row per organization, created with it (ADR-044). Read by later modul
 | `ck_organization_setting_reservation_minutes` | `checkout_reservation_minutes BETWEEN 5 AND 60` |
 | `ck_organization_setting_online_cutoff` | `online_sale_cutoff_minutes BETWEEN 0 AND 1440` |
 | `ck_organization_setting_no_show_policy` | `REGEXP_LIKE(no_show_refund_policy, '^(FULL_REFUND\|PARTIAL_REFUND\|NO_REFUND)$', 'c')` (case-sensitive; `IN (…)` would accept `full_refund` under the default collation) |
-| `ck_organization_setting_no_show_percent` | `(no_show_refund_policy = 'PARTIAL_REFUND') = (no_show_refund_percent IS NOT NULL) AND (no_show_refund_percent IS NULL OR no_show_refund_percent > 0 AND no_show_refund_percent < 100)` |
+| `ck_organization_setting_no_show_percent` | `REGEXP_LIKE(no_show_refund_policy, '^PARTIAL_REFUND$', 'c') = (no_show_refund_percent IS NOT NULL) AND (no_show_refund_percent IS NULL OR no_show_refund_percent > 0 AND no_show_refund_percent < 100)` (case-sensitive since V202612071410) |
 
 ### branch
 

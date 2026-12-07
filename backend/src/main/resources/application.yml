@@ -20,6 +20,11 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC           # store instants in UTC (ADR-005)
+  data:
+    web:
+      pageable:
+        default-page-size: 20      # coding conventions §5.3
+        max-page-size: 100         # larger requested sizes are capped at 100
   flyway:
     enabled: true
     locations: classpath:db/migration

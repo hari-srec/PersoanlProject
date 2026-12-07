@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -117,6 +118,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 databaseErrorCode(ex));
         return respond(ProblemDetailFactory.create(
                 SharedErrorCode.DATA_CONFLICT, DATA_CONFLICT_DETAIL, request.getRequestURI()));
+    }
+
+    // ---------- Concurrent update detected by @Version (ADR-008) ----------
+
+    /** Two requests changed the same row; the later commit fails here. Same response as a stale client version. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handleOptimisticLock(
+            OptimisticLockingFailureException ex, HttpServletRequest request) {
+        log.info("Optimistic lock conflict on {} {}", request.getMethod(), request.getRequestURI());
+        return respond(ProblemDetailFactory.create(
+                SharedErrorCode.CONFLICT, StaleVersionException.DETAIL, request.getRequestURI()));
     }
 
     // ---------- Anything else: 500 without details ----------

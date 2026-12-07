@@ -97,6 +97,22 @@ class ErrorTriggerController {
                         "Duplicate entry 'karthik.tn' for key 'staff_user.uk_staff_user_username'", "23000", 1062));
     }
 
+    @GetMapping("/optimistic-lock")
+    String optimisticLock() {
+        throw new org.springframework.orm.ObjectOptimisticLockingFailureException("com.bakeflow.Secret", 7L);
+    }
+
+    @GetMapping("/stale")
+    String stale() {
+        StaleVersionException.requireVersion(4, 3);
+        return "unreachable";
+    }
+
+    @GetMapping("/validation-exception")
+    String validationException() {
+        throw ValidationException.of("gstin", "is not a valid Tamil Nadu GSTIN");
+    }
+
     @GetMapping("/boom")
     String boom() {
         throw new IllegalStateException("db password=secret123 at com.bakeflow.Internal");

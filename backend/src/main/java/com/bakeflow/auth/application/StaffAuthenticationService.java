@@ -2,6 +2,7 @@ package com.bakeflow.auth.application;
 
 import com.bakeflow.audit.AuditEntryRequest;
 import com.bakeflow.audit.AuditRecorder;
+import com.bakeflow.auth.StaffLoginEligibility;
 import com.bakeflow.auth.domain.LockoutPolicy;
 import com.bakeflow.auth.domain.SessionRevocationReason;
 import com.bakeflow.auth.domain.StaffRefreshToken;
@@ -13,6 +14,7 @@ import com.bakeflow.auth.infrastructure.security.RefreshTokenGenerator;
 import com.bakeflow.shared.security.CurrentActor;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -41,6 +43,7 @@ public class StaffAuthenticationService {
     private final LockoutPolicy lockoutPolicy;
     private final SessionIssuer sessionIssuer;
     private final AuditRecorder audit;
+    private final List<StaffLoginEligibility> eligibilityChecks;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
@@ -52,6 +55,7 @@ public class StaffAuthenticationService {
             LockoutPolicy lockoutPolicy,
             SessionIssuer sessionIssuer,
             AuditRecorder audit,
+            List<StaffLoginEligibility> eligibilityChecks,
             Clock clock) {
         this.staffUsers = staffUsers;
         this.refreshTokens = refreshTokens;
@@ -60,6 +64,7 @@ public class StaffAuthenticationService {
         this.lockoutPolicy = lockoutPolicy;
         this.sessionIssuer = sessionIssuer;
         this.audit = audit;
+        this.eligibilityChecks = List.copyOf(eligibilityChecks);
         this.clock = clock;
     }
 
@@ -87,6 +92,12 @@ public class StaffAuthenticationService {
                     staff.getOrganizationId(),
                     REASON_ACCOUNT_INACTIVE,
                     Map.of("reason", REASON_ACCOUNT_INACTIVE));
+            return new LoginOutcome.Failed();
+        }
+        Optional<String> refusal = refusalReason(staff);
+        if (refusal.isPresent()) {
+            // for example ORGANIZATION_INACTIVE (ADR-050); not a password failure, so no lockout counting
+            auditFailure(staffId, staff.getOrganizationId(), refusal.get(), Map.of("reason", refusal.get()));
             return new LoginOutcome.Failed();
         }
         if (staff.isLockedAt(now)) {
@@ -129,6 +140,17 @@ public class StaffAuthenticationService {
                 .withChange(null, Map.of("sessionId", issued.sessionId()))
                 .withSummary("Login succeeded"));
         return new LoginOutcome.Succeeded(issued);
+    }
+
+    /** The first refusal of the eligibility checks contributed by other modules (ADR-050), if any. */
+    private Optional<String> refusalReason(StaffUser staff) {
+        for (StaffLoginEligibility check : eligibilityChecks) {
+            Optional<String> reason = check.refusalReason(staff.getOrganizationId());
+            if (reason.isPresent()) {
+                return reason;
+            }
+        }
+        return Optional.empty();
     }
 
     private void auditFailure(
@@ -174,7 +196,10 @@ public class StaffAuthenticationService {
             }
             return new RefreshOutcome.Invalid();
         }
-        if (!session.isActiveAt(now) || token.isExpiredAt(now) || !staff.isActive()) {
+        if (!session.isActiveAt(now)
+                || token.isExpiredAt(now)
+                || !staff.isActive()
+                || refusalReason(staff).isPresent()) {
             return new RefreshOutcome.Invalid();
         }
         token.markUsed(now);

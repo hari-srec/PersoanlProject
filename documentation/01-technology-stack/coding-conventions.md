@@ -233,7 +233,8 @@ Character set `utf8mb4`, collation `utf8mb4_0900_ai_ci`, engine InnoDB for every
 ### 4.5 Status and enum columns
 
 - Stored as `VARCHAR(30)` with **UPPER_SNAKE_CASE** values: `ACTIVE`, `EXPIRED`, `READY_FOR_PICKUP`.
-- Allowed values are **documented in the data dictionary** (step 1.3) and **enforced** by a check constraint, for example `ck_inventory_batch_status CHECK (status IN ('ACTIVE','BLOCKED','EXPIRED','DEPLETED'))`, mirrored by a Java enum.
+- Allowed values are **documented in the data dictionary** (step 1.3) and **enforced** by a check constraint, for example `ck_inventory_batch_status CHECK (REGEXP_LIKE(status, '^(ACTIVE|BLOCKED|EXPIRED|DEPLETED)$', 'c'))`, mirrored by a Java enum.
+- **Every string comparison in a check constraint must be case-sensitive** (TD-20). Our tables use `utf8mb4_0900_ai_ci`, so `IN ('A','B')`, `= 'A'`, `LIKE`, `REGEXP`/`RLIKE` and `REGEXP_LIKE` without match type `'c'` all accept lower-case values. The one approved form is `REGEXP_LIKE(column, '^…$', 'c')`. `CheckConstraintCaseSensitivityIT` reads every check MySQL stores after all migrations and fails the build otherwise.
 - Adding a value needs a Flyway migration that updates the check constraint, plus the enum change, in the same pull request.
 - MySQL `ENUM` columns are **not** used: changing them alters the table and they sort by position, not by name.
 

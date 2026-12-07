@@ -61,6 +61,24 @@ class AuthMigrationsIT {
         assertThat(insertSession(staffId, "NULL", "NULL")).isEqualTo(1);
     }
 
+    /** TD-20: the original IN (...) checks were case-insensitive (fixed by V202612071400). */
+    @Test
+    void enumChecksRejectLowerCaseValues() {
+        long staffId = staffIdFor(insertStaffReturningUsername());
+
+        assertCheckViolated(
+                () -> insertSession(staffId, "UTC_TIMESTAMP(6)", "'logout'"), "ck_staff_session_revoked_reason");
+        assertCheckViolated(
+                () -> insertSession(staffId, "UTC_TIMESTAMP(6)", "'Admin_Revoked'"), "ck_staff_session_revoked_reason");
+        assertThat(insertSession(staffId, "UTC_TIMESTAMP(6)", "'ADMIN_REVOKED'"))
+                .isEqualTo(1);
+
+        // only rejected rows are attempted: the role table must keep exactly the four seeded roles
+        assertCheckViolated(() -> insertRole("branch"), "ck_role_scope");
+        assertCheckViolated(() -> insertRole("System"), "ck_role_scope");
+        assertCheckViolated(() -> insertRole("BRANCHES"), "ck_role_scope");
+    }
+
     @Test
     void refreshTokenHashMustBeLowerCaseHex() {
         long staffId = staffIdFor(insertStaffReturningUsername());
@@ -125,6 +143,13 @@ class AuthMigrationsIT {
                         + " VALUES (?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 'SYSTEM')",
                 sessionId,
                 hash);
+    }
+
+    private int insertRole(String scope) {
+        return jdbc.update(
+                "INSERT INTO role (code, name, scope, display_order, created_at, created_by)"
+                        + " VALUES ('TEST_ROLE', 'Test', ?, 99, UTC_TIMESTAMP(6), 'SYSTEM')",
+                scope);
     }
 
     private int insertAudit(String action, String entityType) {

@@ -102,6 +102,28 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void optimisticLockFailureAndStaleVersionReturnTheSame409() throws Exception {
+        for (String path : new String[] {"/test/errors/optimistic-lock", "/test/errors/stale"}) {
+            MvcResult result = mvc.perform(get(path).header(CorrelationId.HEADER, TRACE))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("SHARED_CONFLICT"))
+                    .andExpect(jsonPath("$.detail").value(StaleVersionException.DETAIL))
+                    .andReturn();
+            assertThat(result.getResponse().getContentAsString()).doesNotContain("Secret");
+        }
+    }
+
+    @Test
+    void validationExceptionReturnsFieldErrors() throws Exception {
+        mvc.perform(get("/test/errors/validation-exception"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SHARED_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.detail").value(GlobalExceptionHandler.VALIDATION_DETAIL))
+                .andExpect(jsonPath("$.errors[0].field").value("gstin"))
+                .andExpect(jsonPath("$.errors[0].message").value("is not a valid Tamil Nadu GSTIN"));
+    }
+
+    @Test
     void dataIntegrityViolationReturns409WithoutAnySqlDetails() throws Exception {
         MvcResult result = mvc.perform(get("/test/errors/data-conflict").header(CorrelationId.HEADER, TRACE))
                 .andExpect(status().isConflict())

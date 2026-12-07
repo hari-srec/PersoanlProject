@@ -9,5 +9,8 @@ public interface OrganizationSettingRepository extends Repository<OrganizationSe
 
     OrganizationSetting save(OrganizationSetting setting);
 
+    /** Saves and flushes, so the response carries the new {@code version}. */
+    OrganizationSetting saveAndFlush(OrganizationSetting setting);
+
     Optional<OrganizationSetting> findByOrganizationId(Long organizationId);
 }

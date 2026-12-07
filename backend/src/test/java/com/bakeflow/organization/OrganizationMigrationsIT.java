@@ -9,7 +9,6 @@ import com.bakeflow.auth.infrastructure.persistence.RoleRepository;
 import com.bakeflow.auth.infrastructure.persistence.StaffUserRepository;
 import com.bakeflow.organization.domain.Branch;
 import com.bakeflow.organization.domain.DailyHours;
-import com.bakeflow.organization.domain.NoShowRefundPolicy;
 import com.bakeflow.organization.domain.Organization;
 import com.bakeflow.organization.domain.OrganizationSetting;
 import com.bakeflow.organization.domain.StaffBranchAssignment;
@@ -127,6 +126,18 @@ class OrganizationMigrationsIT {
         assertCheckViolated(
                 () -> insertSettingPartial(organizationId, "100"), "ck_organization_setting_no_show_percent");
         assertCheckViolated(() -> insertSettingPartial(organizationId, "0"), "ck_organization_setting_no_show_percent");
+
+        // case-sensitive (V202612071210 policy check, V202612071410 percent check)
+        assertCheckViolated(
+                () -> insertSetting(organizationId, "no_show_refund_policy", "'no_refund'"),
+                "ck_organization_setting_no_show_policy");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO organization_setting (organization_id, no_show_refund_policy,"
+                        + " no_show_refund_percent, created_at, created_by, updated_at, updated_by) VALUES ("
+                        + organizationId + ", 'partial_refund', 40, UTC_TIMESTAMP(6), 'SYSTEM', UTC_TIMESTAMP(6),"
+                        + " 'SYSTEM')"))
+                .as("lower-case policy fails the policy and the percent check (MySQL reports one of them)")
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("Check constraint 'ck_organization_setting_no_show_");
 
         assertThat(insertSettingPartial(organizationId, "40")).isEqualTo(1);
         assertThatThrownBy(() -> insertSetting(organizationId, "checkout_reservation_minutes", "15"))

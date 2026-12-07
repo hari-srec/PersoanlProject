@@ -43,8 +43,22 @@ public final class AuthApi {
             String usernamePrefix,
             String password,
             boolean passwordChangeRequired) {
-        Role role = roles.findByCode(roleCode).orElseThrow();
         Long organizationId = "SUPER_ADMIN".equals(roleCode) ? null : 1L;
+        return createStaff(
+                staffUsers, roles, encoder, roleCode, usernamePrefix, password, passwordChangeRequired, organizationId);
+    }
+
+    /** As above, in the given organization ({@code null} for SUPER_ADMIN). */
+    public static StaffUser createStaff(
+            StaffUserRepository staffUsers,
+            RoleRepository roles,
+            PasswordEncoder encoder,
+            String roleCode,
+            String usernamePrefix,
+            String password,
+            boolean passwordChangeRequired,
+            @Nullable Long organizationId) {
+        Role role = roles.findByCode(roleCode).orElseThrow();
         return staffUsers.save(StaffUser.create(
                 organizationId,
                 role,

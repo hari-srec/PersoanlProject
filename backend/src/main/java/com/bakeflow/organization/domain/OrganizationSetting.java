@@ -1,5 +1,6 @@
 package com.bakeflow.organization.domain;
 
+import com.bakeflow.organization.NoShowRefundPolicy;
 import com.bakeflow.shared.domain.BaseEntity;
 import com.bakeflow.shared.domain.OrganizationOwned;
 import com.bakeflow.shared.money.Money;

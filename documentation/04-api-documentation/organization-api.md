@@ -34,7 +34,7 @@ Staff of an organization, including its first ORG_ADMIN, are created through the
 
 ## 2. Common Rules
 
-- **Own organization** (`/organization…`) is always taken from the access token; there is no ID in the URL (ADR-049, coding-conventions §5.1). SUPER_ADMIN has no organization and gets `404` here.
+- **Own organization** (`/organization…`) is always taken from the access token; there is no ID in the URL (ADR-049, coding-conventions §5.1). SUPER_ADMIN has no own-organization permission and gets `403 SHARED_FORBIDDEN` here (the permission check runs first; the service would answer `404` for an account without organization).
 - **Optimistic locking:** every `PUT` body carries the `version` from the last read. A stale version returns `409 SHARED_CONFLICT` ("Someone else changed this record. Reload and try again."). The response contains the new `version`.
 - **GSTIN:** 15 characters, upper case, format `NNAAAAANNNNAXZC`, valid check digit, state code `33` (Tamil Nadu, AS-03). Lower-case input is upper-cased before validation.
 - **Audit:** `ORGANIZATION_CREATED`, `ORGANIZATION_UPDATED`, `ORGANIZATION_DEACTIVATED`, `ORGANIZATION_REACTIVATED`, `ORGANIZATION_SETTINGS_UPDATED`, with before/after snapshots of the changed fields.
@@ -126,6 +126,8 @@ Body `{ "version": 3 }`. Deactivation sets `is_active = false`, revokes every ac
 
 ### GET /platform/organizations/{organizationId}/branches
 
+*(Implemented with the branch API in 3.2 slice 3.)*
+
 Read-only list of `BranchResponse` ([branch API](branch-api.md#3-response-bodies)) for support. SUPER_ADMIN cannot change branches (ORG_ADMIN does).
 
 ---
@@ -134,7 +136,7 @@ Read-only list of `BranchResponse` ([branch API](branch-api.md#3-response-bodies
 
 ### GET /organization
 
-Any staff member with `ORGANIZATION_PROFILE_VIEW` (ORG_ADMIN, BRANCH_MANAGER, BRANCH_STAFF): `200 OrganizationResponse`. SUPER_ADMIN: `404`.
+Any staff member with `ORGANIZATION_PROFILE_VIEW` (ORG_ADMIN, BRANCH_MANAGER, BRANCH_STAFF): `200 OrganizationResponse`. SUPER_ADMIN: `403 SHARED_FORBIDDEN`. Caller's organization inactive: `403 ORGANIZATION_INACTIVE` (checked from current data on every request; applies to all `/organization…` endpoints).
 
 ### PUT /organization
 

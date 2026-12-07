@@ -28,6 +28,15 @@ public interface StaffSessionRepository extends Repository<StaffSession, Long> {
             @Param("reason") SessionRevocationReason reason,
             @Param("now") Instant now);
 
+    /** Revokes every not-yet-revoked session of every staff member of an organization. Returns the count. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update StaffSession s set s.revokedAt = :now, s.revokedReason = :reason where s.revokedAt is null"
+            + " and s.staffUser.id in (select u.id from StaffUser u where u.organizationId = :organizationId)")
+    int revokeAllActiveOfOrganization(
+            @Param("organizationId") long organizationId,
+            @Param("reason") SessionRevocationReason reason,
+            @Param("now") Instant now);
+
     @Query("select count(s) from StaffSession s where s.staffUser.id = :staffUserId and s.revokedAt is null"
             + " and s.expiresAt > :now")
     long countActive(@Param("staffUserId") long staffUserId, @Param("now") Instant now);
