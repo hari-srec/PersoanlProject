@@ -198,13 +198,31 @@ brew install --cask intellij-idea
 | Tool | Install | Purpose |
 |------|---------|---------|
 | **DBeaver Community** (recommended) | `brew install --cask dbeaver-community` | Browse tables and run SQL. Connect to `localhost:3307`, database `bakeflow`, user and password from `.env` |
-| **Bruno** (recommended) | `brew install --cask bruno` | API client. Collections are plain text files in the repository (`api-collections/`, added with the first business endpoints) |
+| **Bruno** (recommended) | `brew install --cask bruno` | API client. Collections are plain text files in the repository (`api-collections/`, added with the first business endpoints). For login, refresh and logout add the header `Origin: http://localhost:5173` (ADR-038) |
 | Swagger UI | Built into the backend: <http://localhost:8080/swagger-ui.html> | Try endpoints from the browser |
 | Mermaid preview | VS Code extension above; GitHub renders Mermaid natively | View and edit diagrams |
 | `jq` | `brew install jq` | Pretty-print JSON in the terminal |
 | Mailpit web inbox | Docker container, added in module 3.9 | See emails the app sends in development |
 
 ---
+
+### 4.1 Calling the API from the terminal
+
+Login, refresh and logout require an allowed `Origin` header; browsers send it, terminal clients must add it. Through the Vite proxy (or directly on 8080):
+
+```bash
+# log in (dev bootstrap admin) and keep the refresh cookie in a file
+curl -s --noproxy '*' -c /tmp/bf.txt -X POST http://localhost:5173/api/v1/auth/staff/login \
+  -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"warm bread at dawn"}'
+# use the accessToken from the response
+curl -s --noproxy '*' http://localhost:5173/api/v1/auth/staff/me -H "Authorization: Bearer <accessToken>"
+# refresh (rotates the cookie) and log out
+curl -s --noproxy '*' -b /tmp/bf.txt -c /tmp/bf.txt -X POST http://localhost:5173/api/v1/auth/staff/refresh -H 'Origin: http://localhost:5173'
+curl -s --noproxy '*' -b /tmp/bf.txt -X POST http://localhost:5173/api/v1/auth/staff/logout -H 'Origin: http://localhost:5173'
+```
+
+In the `dev` profile the cookie is not `Secure` (plain `http://localhost`); everywhere else it is.
 
 ## 5. Verify Every Installation
 

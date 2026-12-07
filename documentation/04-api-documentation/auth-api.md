@@ -1,6 +1,6 @@
 # BakeFlow – Authentication API (Staff)
 
-> **Module:** 3.1 `auth` · **Status:** DESIGN approved 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-13, NFR-13, NFR-14, NFR-19 · **Decisions:** [ADR-023](../02-system-design/design-decisions.md#adr-023--jwt-with-spring-security-resource-server-nimbus-not-jjwt), [ADR-024](../02-system-design/design-decisions.md#adr-024--token-storage-in-the-browser-and-same-origin-deployment), ADR-035 – ADR-043 · **Error format:** [error-response-format.md](error-response-format.md)
+> **Module:** 3.1 `auth` · **Status:** Implemented (module 3.1, 07-Dec-2026) · **Requirements:** FR-ADM-13, NFR-13, NFR-14, NFR-19 · **Decisions:** [ADR-023](../02-system-design/design-decisions.md#adr-023--jwt-with-spring-security-resource-server-nimbus-not-jjwt), [ADR-024](../02-system-design/design-decisions.md#adr-024--token-storage-in-the-browser-and-same-origin-deployment), ADR-035 – ADR-043 · **Error format:** [error-response-format.md](error-response-format.md)
 
 ## Table of Contents
 

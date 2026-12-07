@@ -1,6 +1,6 @@
 # BakeFlow – Implementation Status
 
-> **Last updated:** 07-Dec-2026 (Phase 2 Done) · **Owner:** project owner marks steps **Done** after review
+> **Last updated:** 07-Dec-2026 (module 3.1 Done) · **Owner:** project owner marks steps **Done** after review
 
 ## Table of Contents
 
@@ -31,7 +31,7 @@
 |-------|--------|----------|
 | Phase 1 – Documentation | **Done** | 1.1 and 1.2 done; 1.3–1.8 merged into module design steps |
 | Phase 2 – Tech stack & project setup | **Done** | Slices 0–8 done (07-Dec-2026); CI green |
-| Phase 3 – Module implementation | **In progress** | 0 / 18 modules done; 3.1 in DESIGN |
+| Phase 3 – Module implementation | **In progress** | 1 / 18 modules done (3.1); next: 3.2 DESIGN |
 | Phase 4 – Advanced engineering | Not started | – |
 | Phase 5 – Hardening & deployment | Not started | – |
 
@@ -84,7 +84,7 @@ Rows are in **build order**: MVP-A first, then MVP-B, then post-MVP modules.
 
 | ID | Name | MVP | Status | Dependencies | Deliverables (FRs) | Pending decisions |
 |----|------|-----|--------|--------------|--------------------|-------------------|
-| 3.1 | Authentication & authorization | MVP-A | **In progress** (design approved 07-Dec-2026; implementation slice 1) | 2 | FR-ADM-13; auth foundation for FR-CUS-01/02. **Wires the real authenticated user as the audit actor** (replacing `system` for user actions). DESIGN delivered 07-Dec-2026: data dictionary §4, [auth-api.md](../04-api-documentation/auth-api.md), [authentication-workflows.md](../05-business-workflows/authentication-workflows.md), [authentication-and-authorization.md](../06-security/authentication-and-authorization.md), [permission-matrix.md](../06-security/permission-matrix.md), ADR-035 – 043 (Accepted), [implementation plan](plans/3.1-auth-implementation-plan.md) | None (OQ-27 – OQ-36 resolved) |
+| 3.1 | Authentication & authorization | MVP-A | **Done** (07-Dec-2026; manual two-tab browser check pending owner confirmation) | 2 | FR-ADM-13; auth foundation for FR-CUS-01/02. **Wires the real authenticated user as the audit actor** (replacing `system` for user actions). DESIGN delivered 07-Dec-2026: data dictionary §4, [auth-api.md](../04-api-documentation/auth-api.md), [authentication-workflows.md](../05-business-workflows/authentication-workflows.md), [authentication-and-authorization.md](../06-security/authentication-and-authorization.md), [permission-matrix.md](../06-security/permission-matrix.md), ADR-035 – 043 (Accepted), [implementation plan](plans/3.1-auth-implementation-plan.md) | None (OQ-27 – OQ-36 resolved) |
 | 3.2 | Organization, branches & employees | MVP-A | Not started | 3.1 | FR-ADM-01, 02, 03, 16; FR-BR-38 | – |
 | 3.3 | Product catalog & pricing | MVP-A (partial) | Not started | 3.2 | FR-ADM-04–08; FR-BR-01–04 (FR-ADM-07, FR-BR-03, 04 post-MVP) | – |
 | 3.4 | Inventory: batches & stock movement ledger | MVP-A | Not started | 3.3 | FR-BR-05, 06, 07 | – |
@@ -126,3 +126,4 @@ Rows are in **build order**: MVP-A first, then MVP-B, then post-MVP modules.
 | 07-Dec-2026 | 2 | **Phase 2 marked Done** (owner instruction). Slices 0–8 complete; CI green. Documentation updated (see Phase 2 slices). ArchUnit `archunit-junit5` aligned to 1.4.2 to match Spring Modulith's ArchUnit core. Technical debt TD-01 – TD-13 recorded. Next: module 3.1 DESIGN step (not started). |
 | 07-Dec-2026 | 3.1 | **3.1 marked In progress** (DESIGN step). Phase 2 follow-ups: Dependabot ignore rules added; version-policy rule 8 accepted. |
 | 07-Dec-2026 | 3.1 | **Design approved** with review changes: 72-byte password rule, one generic login failure (OQ-33 = No), Origin check on login, JWT `typ` and HS256 pinning, Secure cookie outside dev, session revocation rule for 3.2, TD-14. OQ-27 – OQ-36 resolved; ADR-035 – 043 accepted. Implementation started (slice 1). |
+| 07-Dec-2026 | 3.1 | **3.1 marked Done** (owner instruction). Slices 1–7 implemented: staff accounts, roles and permissions, JWT access tokens, rotating refresh sessions with reuse detection, lockout, bootstrap admin, real security configuration, frontend sign-in with cross-tab refresh coordination. Backend 171 unit + 57 integration tests, frontend 44 tests. Resolved TD-01, 02, 03, 10, 12, 13; added TD-16 – 19. Open item: the owner's manual two-tab browser check result was not yet reported. Next: 3.2 DESIGN step (not started). |

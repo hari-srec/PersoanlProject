@@ -1,6 +1,6 @@
 # BakeFlow – Authentication Workflows (Staff)
 
-> **Module:** 3.1 `auth` · **Status:** DESIGN approved 07-Dec-2026 (implementation in progress) · **API:** [auth-api.md](../04-api-documentation/auth-api.md) · **Security design:** [authentication-and-authorization.md](../06-security/authentication-and-authorization.md)
+> **Module:** 3.1 `auth` · **Status:** Implemented (module 3.1, 07-Dec-2026) · **API:** [auth-api.md](../04-api-documentation/auth-api.md) · **Security design:** [authentication-and-authorization.md](../06-security/authentication-and-authorization.md)
 
 Participants used in the diagrams:
 

@@ -1,6 +1,6 @@
 # BakeFlow – Authentication and Authorization
 
-> **Module:** 3.1 `auth` · **Status:** DESIGN approved 07-Dec-2026 (implementation in progress) · **Decisions:** ADR-023, ADR-024 (amended), [ADR-035 – ADR-043](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) · **Requirements:** FR-ADM-13, BR-14, BR-15, NFR-13 – NFR-15, NFR-19, NFR-29, NFR-45
+> **Module:** 3.1 `auth` · **Status:** Implemented (module 3.1, 07-Dec-2026) · **Decisions:** ADR-023, ADR-024 (amended), [ADR-035 – ADR-043](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) · **Requirements:** FR-ADM-13, BR-14, BR-15, NFR-13 – NFR-15, NFR-19, NFR-29, NFR-45
 
 This document describes how staff sign in, how the server knows who is calling, and how it decides what they may do. Customers (3.9) will reuse the same building blocks with their own tables, endpoints and cookie (ADR-009). Organization and branch **scope** checks (BR-14) are designed in 3.2; this module provides the foundation they build on.
 
@@ -254,14 +254,28 @@ public StockAdjustmentResponse approve(@PathVariable long branchId, @PathVariabl
 
 | Concern | Design |
 |---------|--------|
-| Token storage | `authStore` (module-level variable plus React context). Nothing in `localStorage` or `sessionStorage` (ADR-024) |
-| Start-up | `AuthProvider` calls `POST /auth/staff/refresh` once (single-flight guard against React StrictMode double effects); shows a splash until it finishes |
-| Requests | Axios request interceptor adds `Authorization: Bearer`. The response interceptor, on `401` from a non-auth endpoint, runs **one** shared refresh (Web Locks `bakeflow-staff-refresh` across tabs), then retries the original request once. If the refresh fails: clear state, go to `/login?returnTo=…` |
-| Routes | `RequireAuth` wraps protected routes; `RequirePermission` hides routes and buttons the user cannot use (cosmetic; the server enforces). `passwordChangeRequired` forces `/account/password` |
-| Login page | React Hook Form + Zod; shows the server's generic message for `AUTH_LOGIN_FAILED`; never says "user not found" or "locked" |
+| Token storage | `shared/auth/authStore` – a module-level store read by React through `useSyncExternalStore` and by the HTTP client. Nothing in `localStorage` or `sessionStorage` (ADR-024; tested) |
+| Start-up | `SessionStartup` calls `checkSessionOnStartup()` once per page: one `POST /auth/staff/refresh` even under React StrictMode (tested). Protected routes show "Checking your session…" until it finishes |
+| Requests | The Axios request interceptor adds `Authorization: Bearer` except for login, refresh and logout (`bakeflowAuth: 'none'`). On `401` from any other endpoint the response interceptor asks the refresh coordinator for a token and retries the request **once**; a second `401` is final. If the refresh fails, the request fails and the user is signed out |
+| Refresh coordination | `shared/auth/refreshCoordinator`: one in-flight refresh per page; across tabs, refreshes run one at a time under the Web Lock `bakeflow-staff-refresh`; the lock holder broadcasts the new session, so a waiting tab reuses it instead of refreshing again (see section 11.1). Without the Web Locks API, the per-page single-flight still applies |
+| Routes | `RequireAuth` wraps protected routes; `RequirePermission` hides UI the user cannot use (cosmetic; the server enforces). `passwordChangeRequired` keeps the user on `/account/password` |
+| Login page | React Hook Form + Zod; shows the server's generic message for `AUTH_LOGIN_FAILED`; never says "user not found" or "locked"; the return link accepts only app paths (no `//host`) |
 | Header | Signed-in user's full name and role name, plus a "Sign out" button |
-| Logout | Calls `/logout`, then clears the token and the TanStack Query cache, and broadcasts `signed-out` to other tabs (`BroadcastChannel`). It clears local state even if the request fails |
-| Change password | `/account/password` form; shows the policy messages from `errors` |
+| Logout | Calls `/logout`, then clears the session and the TanStack Query cache and broadcasts `signed-out` to other tabs. It clears local state even if the request fails (tested) |
+| Change password | `/account/password` form; shows each policy message from `errors` and checks that both new passwords match |
+
+### 11.1 Sharing a refreshed access token between tabs (BroadcastChannel) – accepted 07-Dec-2026
+
+**What happens:** after a successful refresh, the tab that held the Web Lock posts the new session (access token, expiry times, user profile) on the same-origin `BroadcastChannel` `bakeflow-staff-auth`. Other tabs store it in memory. A tab that was waiting for the lock then finds a token newer than the one that failed and uses it **without calling `/refresh`**. Sign-out and "session ended" are broadcast the same way, so all tabs sign out together.
+
+**Why:** the server treats a second use of the same refresh token as theft and revokes the session (ADR-037). Two tabs that refresh at once would therefore sign each other out. The Web Lock makes refreshes take turns; broadcasting the result means the second tab does not need its own refresh at all (fewer requests, no rotation race).
+
+**Why the exposure is acceptable:**
+
+- `BroadcastChannel` delivers messages only to browsing contexts of the **same origin**; other sites, extensions' content scripts on other origins and the network never see them.
+- The access token already lives in the memory of every open tab; broadcasting does not create a copy anywhere new. Nothing is persisted (no storage, no cookie readable by JavaScript).
+- Anyone able to read the channel must already run script in our origin (XSS). Such a script can call the API as the user directly, with or without the channel. The real defence is preventing XSS: React's escaping, no `dangerouslySetInnerHTML`, and a **Content Security Policy (Phase 5, TD-18)**.
+- The refresh token is **never** broadcast; it stays in the HttpOnly cookie.
 
 ---
 
@@ -292,7 +306,7 @@ Typed `@ConfigurationProperties` record `AuthProperties` (prefix `bakeflow.auth`
 |--------|---------|------------|---------------|
 | **Stolen refresh token** | Malware or a shared computer copies the cookie | HttpOnly (no JS access); rotation + **reuse detection** revokes the session; 12 h absolute session; logout revokes; password change revokes all sessions; hashed at rest, so a database leak gives no usable tokens | A thief who refreshes while the real user is idle keeps access until the user's next refresh or until the session ends (12 h) |
 | **Stolen access token** | Read by injected script from memory | 15-minute lifetime; not stored persistently; `sid` and `jti` in logs for investigation | Usable until it expires; logout cannot revoke it (no per-request check, by design) |
-| **XSS** | Injected script in a product name | React escapes output; no `dangerouslySetInnerHTML`; refresh token unreachable from JS; Content-Security-Policy added in Phase 5 | While a script runs it can call APIs as the user; this is limited by token lifetime and is why XSS prevention stays essential |
+| **XSS** | Injected script in a product name | React escapes output; no `dangerouslySetInnerHTML`; refresh token unreachable from JS; access token only in memory (shared between tabs over the same-origin BroadcastChannel, section 11.1); **Content Security Policy headers in Phase 5 as the main XSS defence (TD-18)** | While a script runs it can call APIs as the user; this is limited by token lifetime and is why XSS prevention stays essential |
 | **CSRF** | A malicious site posts to `/refresh` | SameSite=Strict + Origin allow-list; bearer tokens for everything else; CORS closed (ADR-038) | Very low |
 | **Brute force / password guessing** | Script tries common passwords | Lockout 5/15 min; BCrypt cost 12; common-password list; 12-character minimum | Slow distributed guessing across many usernames (password spraying) is limited only by the common-list rule until Phase 4 rate limiting (TD-16) |
 | **Lockout abuse (denial of service)** | Attacker repeatedly locks the manager's account | Auto-unlock after 15 min; login-path locks do not end existing sessions; audit trail; admin unlock in 3.2 | The locked person sees only the generic message |
@@ -316,13 +330,16 @@ Typed `@ConfigurationProperties` record `AuthProperties` (prefix `bakeflow.auth`
 | Item | Outcome in 3.1 |
 |------|----------------|
 | TD-01 temporary security | **Resolved**: real `SecurityConfig` (section 9) |
+| TD-13 MapStruct not verified | **Resolved**: first real mapper (`StaffProfileMapper`) with the shared `BakeFlowMapperConfig` |
 | TD-02 CSRF disabled | **Resolved as a decision** (ADR-038) |
 | TD-03 actor always `SYSTEM` | **Resolved**: `SecurityContextActorProvider` |
-| TD-10 `@NullMarked` | **Resolved**: added to every package, warnings fixed (slice 1) |
+| TD-10 `@NullMarked` | **Resolved**: `@NullMarked` on every package and `@Nullable` where null occurs (slice 1); not enforced by a checker yet (TD-15) |
 | TD-12 actor role in audit | **Resolved**: `audit_log.actor_role` |
 | TD-14 (new) | Expired sessions and refresh tokens are not yet cleaned up; job in 3.6 with ShedLock |
 | TD-15 (recorded 07-Dec-2026) | No nullness checker (NullAway): `@NullMarked`/`@Nullable` are documentation and IDE hints only; revisit in Phase 4 |
 | TD-16 (new) | No IP or global rate limiting: password spraying and audit flooding are possible; Phase 4 (Redis) |
 | TD-17 (new) | No admin unlock or session list until staff management in 3.2 |
+| TD-18 (new) | No Content Security Policy headers yet; CSP is the main XSS defence and is added in Phase 5 |
+| TD-19 (new) | Frontend bundle 539 kB (170 kB gzip), above Vite's 500 kB advisory; split with lazy-loaded route areas (ADR-026) when real screens exist |
 
 **Rule recorded for 3.2:** deactivating a staff user or changing their role revokes all their sessions immediately (`ACCOUNT_DEACTIVATED` / `ROLE_CHANGED`).

@@ -262,6 +262,10 @@ Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release
 | Spring Modulith (BOM; core and test starters) | **2.1.3** | 19-Nov-2026 | Pinned | 2 |
 | MapStruct (+ processor) | **1.6.3** | 09-Nov-2024 | Pinned | 2 |
 | ShedLock (`shedlock-spring`, JDBC provider) | 7.11.0 (planned) | 07-Nov-2026 | Planned – pinned in 3.6 | 3.6 |
+| `spring-boot-starter-security-oauth2-resource-server` | 4.1.3 | 19-Nov-2026 | Boot-managed (3.1) – the old `spring-boot-starter-oauth2-resource-server` is deprecated in Boot 4 | 3.1 |
+| Spring Security OAuth2 resource server / JOSE | 7.1.3 | – | Boot-managed | 3.1 |
+| Nimbus JOSE + JWT | 10.9.1 | – | Boot-managed | 3.1 |
+| JSpecify | 1.0.1 | – | Boot-managed, declared explicitly (3.1) | 3.1 |
 | razorpay-java | latest 1.x | – | Planned – verified before 3.10 | 3.10 |
 | OpenHTMLtoPDF | latest | – | Planned | Post-MVP |
 | MySQL Server (Docker image) | **`mysql:8.4.11`** | 19-Oct-2026 (image pushed) | Pinned (compose and Testcontainers) | 2 |
@@ -286,7 +290,7 @@ Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release
 | @testing-library/dom | **10.4.2** | 13-Sep-2026 | Pinned | 2 |
 | @testing-library/jest-dom | **8.0.0** | 19-Nov-2026 | Pinned | 2 |
 | @testing-library/user-event | **14.6.13** | 18-Nov-2026 | Pinned | 2 |
-| MSW | newest 2.x meeting ADR-017 (owner decision 07-Dec-2026: not 3.x) | – | Planned | 3.1 |
+| MSW | **2.15.0** | 08-Jul-2026 | Pinned (newest 2.x before the cut-off; owner decision: not 3.x) | 3.1 |
 | Playwright | latest 1.x | – | Planned | 5 |
 
 ### 4.3 Frontend
@@ -314,7 +318,9 @@ Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release
 | prettier-plugin-tailwindcss | **0.8.1** | 15-Jul-2026 | Pinned | 2 |
 | `cross-spawn` (npm `overrides`, transitive via ESLint) | **7.1.2** | 29-Nov-2026 | **Security exception** – fixes a critical command-injection advisory in 7.0.6 (TD-11) | 2 |
 | `minimatch` (npm `overrides`, transitive via ESLint) | **11.0.10** | 30-Nov-2026 | **Security exception** – fixes a low-severity advisory in 11.0.9 (TD-11) | 2 |
-| React Hook Form, Zod, @hookform/resolvers | 7.x, 4.x, latest | – | Planned | 3.1 |
+| React Hook Form | **7.92.0** | 11-Nov-2026 | Pinned | 3.1 |
+| Zod | **4.6.7** | 12-Oct-2026 | Pinned | 3.1 |
+| @hookform/resolvers | **7.0.8** | 20-Nov-2026 | Pinned (supports Zod 4) | 3.1 |
 | openapi-typescript | latest 7.x | – | Planned | 3.1 |
 | lucide-react | latest | – | Planned (first screen that needs icons) | 3.1 |
 | Recharts | 3.x | – | Planned | 3.16 |

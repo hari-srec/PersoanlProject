@@ -1,6 +1,6 @@
 # BakeFlow – Permission Matrix
 
-> **Status:** DESIGN for 3.1 approved 07-Dec-2026; grows with each module's design step · **Model:** [ADR-036](../02-system-design/design-decisions.md#adr-036--roles-and-permissions-reference-tables-one-role-per-staff-user-permissions-resolved-on-the-server), [ADR-042](../02-system-design/design-decisions.md#adr-042--endpoint-authorization-with-requirespermission-deny-by-default) · **High-level capabilities:** [user-roles-and-personas.md §5](../00-project-overview/user-roles-and-personas.md#5-high-level-role-vs-capability-matrix)
+> **Status:** In effect since module 3.1 (07-Dec-2026); grows with each module's design step · **Model:** [ADR-036](../02-system-design/design-decisions.md#adr-036--roles-and-permissions-reference-tables-one-role-per-staff-user-permissions-resolved-on-the-server), [ADR-042](../02-system-design/design-decisions.md#adr-042--endpoint-authorization-with-requirespermission-deny-by-default) · **High-level capabilities:** [user-roles-and-personas.md §5](../00-project-overview/user-roles-and-personas.md#5-high-level-role-vs-capability-matrix)
 
 This is the **reviewed source of truth** for which role holds which permission. Flyway migrations implement it, and an integration test checks that code, database and this matrix agree.
 

@@ -141,9 +141,9 @@ sequenceDiagram
 
 | Limitation | Resolved in |
 |-----------|-------------|
-| Actor is always `SYSTEM` (TD-03) | 3.1 – a `CurrentActorProvider` based on the authenticated user |
+| ~~Actor is always `SYSTEM` (TD-03)~~ | **Done in 3.1**: `SecurityContextActorProvider`; `withActor(...)` for login events (`ANONYMOUS` on failure) |
 | `organization_id` and `branch_id` have no foreign keys, because those tables do not exist yet (TD-04) | 3.2 – migration adds `fk_audit_log_organization_id` and `fk_audit_log_branch_id` |
-| NFR-29 asks for the actor's **role** as well as the user ID. The actor key (`STAFF:12`) holds only type and ID (TD-12) | 3.1 design step – for example an `actor_role` column added by migration, or the role resolved from the role history |
+| ~~NFR-29 asks for the actor's role (TD-12)~~ | **Done in 3.1**: `audit_log.actor_role` (ADR-043) |
 | NFR-30: the production database user should have no `UPDATE`/`DELETE` rights on `audit_log` (the application already never updates or deletes) | Phase 5 – database grants |
 | No API or screen to view audit entries | 3.15 |
 | No retention or archiving policy | Phase 5 review |

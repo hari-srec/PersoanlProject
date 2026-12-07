@@ -103,7 +103,7 @@ Append-only record of important business changes: who did what, to which entity,
 
 ## 4. Module: auth (3.1)
 
-> **Status:** Tables implemented in 3.1 slice 2 (07-Dec-2026); the module is still in progress. Decisions: [ADR-035](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) – [ADR-043](../02-system-design/design-decisions.md#adr-043--audit-records-the-actors-role-explicit-actor-for-authentication-events). Security design: [authentication-and-authorization.md](../06-security/authentication-and-authorization.md).
+> **Status:** Implemented (module 3.1, 07-Dec-2026). Decisions: [ADR-035](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) – [ADR-043](../02-system-design/design-decisions.md#adr-043--audit-records-the-actors-role-explicit-actor-for-authentication-events). Security design: [authentication-and-authorization.md](../06-security/authentication-and-authorization.md).
 
 ### 4.1 ER diagram
 

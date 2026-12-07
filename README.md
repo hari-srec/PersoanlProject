@@ -4,7 +4,7 @@ Multi-branch bakery management and online ordering platform: batch-level invento
 
 [![CI](https://github.com/hari-srec/PersoanlProject/actions/workflows/ci.yml/badge.svg)](https://github.com/hari-srec/PersoanlProject/actions/workflows/ci.yml)
 
-> **Status:** Phase 2 (project setup) is complete: an empty but production-shaped skeleton with no business features yet. Progress: [implementation-status.md](documentation/09-phase-tracking/implementation-status.md).
+> **Status:** Phase 2 (project setup) and module 3.1 (staff authentication and authorization) are complete. Business modules start with 3.2. Progress: [implementation-status.md](documentation/09-phase-tracking/implementation-status.md).
 
 ## Repository layout
 
@@ -49,14 +49,26 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The **System status** page calls the backend through the Vite proxy and shows the application version and server time.
+Open <http://localhost:5173>. The **System status** page (`/status`) works without signing in.
+
+### First login (development)
+
+On its first start the `dev` profile creates one platform administrator, because no staff account exists yet:
+
+| Username | Password | Notes |
+|----------|----------|-------|
+| `admin` | `warm bread at dawn` | Development only. You must choose a new password at first login (12–64 characters; a few unrelated words work well) |
+
+Sign in at <http://localhost:5173/login>. Refreshing the page keeps you signed in (refresh cookie); **Sign out** in the header ends the session in all tabs.
+
+Outside the `dev` profile there are **no defaults**: set `BAKEFLOW_AUTH_JWT_SECRET` (`openssl rand -base64 48`), `BAKEFLOW_AUTH_ALLOWED_ORIGINS`, and for the very first start `BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME` / `BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD`, or the backend refuses to start (see `.env.example`).
 
 | URL | What it is |
 |-----|------------|
 | <http://localhost:5173> | React app (status page) |
 | <http://localhost:8080/api/v1/system/info> | Backend system information (JSON) |
 | <http://localhost:8080/actuator/health> | Health check (`"status":"UP"`, plus liveness/readiness groups) |
-| <http://localhost:8080/swagger-ui.html> | Swagger UI (OpenAPI) |
+| <http://localhost:8080/swagger-ui.html> | Swagger UI (OpenAPI). Use **Authorize** with an access token from the login response |
 
 ## Tests and checks
 
@@ -88,5 +100,7 @@ docker compose down -v                  # remove containers AND local data (fres
 | Port 3307 or 6380 already in use | Change `MYSQL_HOST_PORT` / `REDIS_HOST_PORT` in `.env` (and `DB_URL` for the backend) |
 | Testcontainers: "Could not find a valid Docker environment" | Docker is not running, or Colima needs the Testcontainers settings in [development-environment.md §2.7](documentation/01-technology-stack/development-environment.md#27-docker-colima) |
 | `npm ci` fails with `EBADENGINE` | Wrong Node version: run `nvm use` (Node 26 is required) |
+| `curl` login/refresh/logout returns `403 AUTH_ORIGIN_REJECTED` | Add `-H 'Origin: http://localhost:5173'` (browsers send it automatically) |
+| Integration tests fail with a missing MapStruct bean or `Unresolved compilation problem` | VS Code wrote into `backend/target/`; keep `java.autobuild.enabled` off and rerun `./mvnw -B clean verify` |
 
 More: [development-environment.md §7](documentation/01-technology-stack/development-environment.md#7-common-problems-and-fixes).

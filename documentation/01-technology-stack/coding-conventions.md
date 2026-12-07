@@ -391,8 +391,9 @@ Features mirror backend modules where sensible (`inventory`, `billing`, `orderin
 5. **Money:** kept as strings from the API. Formatted with `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })`. Never used for authoritative arithmetic.
 6. **Dates:** displayed with `Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', … })` as `DD-MM-YYYY` and `hh:mm AM/PM` (NFR-49).
 7. **Types:** generated from the backend OpenAPI spec (`openapi-typescript`) into `shared/types/api.generated.ts`; never edited by hand.
-8. **Environment variables:** only `VITE_`-prefixed, and only non-secret values (anything in the frontend bundle is public). Settings read only by `vite.config.ts` at dev time, such as `BAKEFLOW_BACKEND_URL` (proxy target, default `http://127.0.0.1:8080`), are not bundled and need no prefix.
-9. **Tokens:** the access token is held in memory (auth context); nothing goes in `localStorage` (ADR-024).
+8. **Authentication (3.1):** the session lives in `shared/auth` (in-memory store, refresh coordinator, BroadcastChannel). Feature code reads it with `useAuthState()` and protects routes with `RequireAuth` / `RequirePermission`; never store tokens anywhere else, never call `/auth/staff/refresh` directly (always through the coordinator; `shared/auth` making that one call is the only exception to rule 2), and mark calls that must not carry a bearer token with `{ bakeflowAuth: 'none' }`.
+9. **Environment variables:** only `VITE_`-prefixed, and only non-secret values (anything in the frontend bundle is public). Settings read only by `vite.config.ts` at dev time, such as `BAKEFLOW_BACKEND_URL` (proxy target, default `http://127.0.0.1:8080`), are not bundled and need no prefix.
+10. **Tokens:** the access token is held in memory (`shared/auth`); nothing goes in `localStorage` (ADR-024).
 
 ### 6.4 Styling and UI
 
