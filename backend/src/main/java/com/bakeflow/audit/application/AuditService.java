@@ -4,10 +4,12 @@ import com.bakeflow.audit.AuditEntryRequest;
 import com.bakeflow.audit.AuditRecorder;
 import com.bakeflow.audit.domain.AuditLogEntry;
 import com.bakeflow.audit.infrastructure.persistence.AuditLogRepository;
+import com.bakeflow.shared.security.CurrentActor;
 import com.bakeflow.shared.security.CurrentActorProvider;
 import com.bakeflow.shared.web.CorrelationId;
 import java.time.Clock;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,7 @@ public class AuditService implements AuditRecorder {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuditEntryRequest entry) {
+        CurrentActor actor = entry.actor() != null ? entry.actor() : actorProvider.currentActor();
         repository.save(new AuditLogEntry(
                 entry.organizationId(),
                 entry.branchId(),
@@ -49,10 +52,11 @@ public class AuditService implements AuditRecorder {
                 toJson(entry.afterState()),
                 CorrelationId.current(),
                 Instant.now(clock),
-                actorProvider.currentActor()));
+                actor.key(),
+                actor.role()));
     }
 
-    private String toJson(Object state) {
+    private @Nullable String toJson(@Nullable Object state) {
         return state == null ? null : jsonMapper.writeValueAsString(state);
     }
 }

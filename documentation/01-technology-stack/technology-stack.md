@@ -286,7 +286,7 @@ Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release
 | @testing-library/dom | **10.4.2** | 13-Sep-2026 | Pinned | 2 |
 | @testing-library/jest-dom | **8.0.0** | 19-Nov-2026 | Pinned | 2 |
 | @testing-library/user-event | **14.6.13** | 18-Nov-2026 | Pinned | 2 |
-| MSW | latest 2.x | – | Planned | 3.1 |
+| MSW | newest 2.x meeting ADR-017 (owner decision 07-Dec-2026: not 3.x) | – | Planned | 3.1 |
 | Playwright | latest 1.x | – | Planned | 5 |
 
 ### 4.3 Frontend
@@ -352,7 +352,7 @@ Rules for choosing and changing versions ([ADR-017](../02-system-design/design-d
 5. **Upgrade deliberately.** Dependabot opens pull requests weekly. Patch updates are merged when CI is green. Minor and major updates get their own branch, a short note in the change log, and full test runs.
 6. **Record verification.** Every pin is checked against Maven Central, npm, Docker Hub or GitHub releases, and this table is updated with the exact version and release date.
 7. **LTS runtimes only:** Java and Node use LTS releases; MySQL uses the LTS line.
-8. **Keep shared libraries on one version.** When a library is pulled in by a BOM-managed dependency (for example ArchUnit core by Spring Modulith), any companion artifact we pin must use the same version.
+8. **Keep shared libraries on one version** (accepted by the owner 07-Dec-2026). When a library is pulled in by a BOM-managed dependency (for example ArchUnit core by Spring Modulith), any companion artifact we pin must use the same version.
 
 ---
 

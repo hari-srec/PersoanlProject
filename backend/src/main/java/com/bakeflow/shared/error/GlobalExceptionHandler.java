@@ -3,6 +3,7 @@ package com.bakeflow.shared.error;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -206,7 +207,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Fallback for any other Spring MVC exception: keep Spring's status, apply our shape. */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
-            Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+            Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (body instanceof ProblemDetail problem
                 && problem.getProperties() != null
                 && problem.getProperties().containsKey("code")) {
@@ -227,7 +228,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new FieldErrorItem(error.getField(), error.getDefaultMessage());
     }
 
-    private static String path(WebRequest request) {
+    private static @Nullable String path(WebRequest request) {
         return request instanceof ServletWebRequest servlet
                 ? servlet.getRequest().getRequestURI()
                 : null;

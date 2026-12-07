@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class SystemActorProvider implements CurrentActorProvider {
 
     @Override
-    public String currentActor() {
-        return ActorKeys.SYSTEM;
+    public CurrentActor currentActor() {
+        return CurrentActor.SYSTEM;
     }
 }

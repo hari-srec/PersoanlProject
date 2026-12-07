@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -43,7 +44,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         }
     }
 
-    static String resolve(String incoming) {
+    static String resolve(@Nullable String incoming) {
         if (incoming != null && SAFE_ID.matcher(incoming).matches()) {
             return incoming;
         }

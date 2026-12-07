@@ -40,8 +40,8 @@ The base package is `com.bakeflow`. Each business module is a **top-level packag
 | `com.bakeflow.shared` | 2 | Cross-cutting building blocks: money and time helpers, base entity, base exception, error codes, Problem Details handler, correlation ID, security configuration and current-actor access (idempotency support follows in 3.8). Declared `@ApplicationModule(type = OPEN)`, so every module may use all of its types. No business logic |
 | `com.bakeflow.system` | 2 | Operational endpoints that are not business features (`GET /api/v1/system/info`) |
 | `com.bakeflow.audit` | 2, 3.15 | Audit framework: `AuditRecorder` (published interface) and `AuditEntryRequest`; audit viewing in 3.15 ([audit-framework.md](../02-system-design/audit-framework.md)) |
-| `com.bakeflow.auth` | 3.1 | Login, tokens, refresh, password hashing, roles and permissions |
-| `com.bakeflow.organization` | 3.2 | Organization, branch, staff user, branch assignment, settings |
+| `com.bakeflow.auth` | 3.1 | **Staff accounts** (`staff_user`: identity, credentials, role, login state), login, tokens, sessions, password hashing, roles and permissions; publishes `StaffAccountApi` (3.2) and `<Module>Permissions` conventions (ADR-035, ADR-036) |
+| `com.bakeflow.organization` | 3.2 | Organization, branch, **branch assignment** of staff, settings; manages staff accounts through `StaffAccountApi` |
 | `com.bakeflow.catalog` | 3.3 | Category, product, variant, HSN code and GST rates, prices, branch product availability |
 | `com.bakeflow.inventory` | 3.4–3.6 | Batch, stock ledger, FEFO allocation, reservations, adjustments, expiry job, alerts |
 | `com.bakeflow.production` | 3.7 | Production records and plans |

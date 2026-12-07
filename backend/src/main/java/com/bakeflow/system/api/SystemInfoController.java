@@ -1,5 +1,6 @@
 package com.bakeflow.system.api;
 
+import com.bakeflow.shared.security.PublicEndpoint;
 import com.bakeflow.system.api.dto.SystemInfoResponse;
 import com.bakeflow.system.application.SystemInfoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +22,7 @@ public class SystemInfoController {
     }
 
     @GetMapping("/info")
+    @PublicEndpoint
     @Operation(summary = "Application name, version and current server time (UTC)")
     public SystemInfoResponse info() {
         return systemInfoService.info();

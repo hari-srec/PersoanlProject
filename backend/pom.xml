@@ -101,6 +101,11 @@
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
         </dependency>
+        <!-- Nullness annotations (@NullMarked, @Nullable; TD-10). Version managed by Spring Boot. -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
 
         <!-- ===== Test ===== -->
         <dependency>

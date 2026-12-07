@@ -88,6 +88,15 @@ Tags, rather than commit SHAs, are used for readability. All four are first-part
 | Docker Compose images | `/` | – |
 
 - **`cooldown: default-days: 14`** makes Dependabot follow the ADR-017 waiting period; **security updates ignore the cooldown**, which matches the ADR-017 security exception.
+- **Ignore rules** (added 07-Dec-2026 after the first three Dependabot PRs conflicted with accepted ADRs and were closed):
+
+  | Dependency | Ignored | Reason | Remove when |
+  |------------|---------|--------|-------------|
+  | `spring-boot-starter-parent`, `spring-modulith-bom` | Minor and major updates (patches still arrive) | Planned 4.2 upgrade before Phase 5 (ADR-016) | Starting the 4.2 upgrade |
+  | `typescript` | Major updates | typescript-eslint does not support TypeScript 7 yet | typescript-eslint supports 7.x |
+  | `mysql` (Docker image) | Versions `>= 9` | Stay on the 8.4 LTS line (ADR-019) | Next LTS line is adopted |
+
+  The Maven and npm rules use `update-types`, which applies to version updates only, so **security updates are still proposed**. Docker images receive no Dependabot security updates, so the MySQL version range loses nothing.
 - Nothing merges automatically; the owner reviews each pull request after CI is green.
 - Not covered: the MySQL tag in `TestcontainersConfiguration.java` (update it together with `docker-compose.yml`), and the npm `overrides` (review them when ESLint updates; TD-11).
 

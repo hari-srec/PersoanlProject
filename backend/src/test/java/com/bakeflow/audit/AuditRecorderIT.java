@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.bakeflow.audit.domain.AuditLogEntry;
 import com.bakeflow.audit.infrastructure.persistence.AuditLogRepository;
+import com.bakeflow.shared.security.CurrentActor;
 import com.bakeflow.support.IntegrationTest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -54,6 +55,7 @@ class AuditRecorderIT {
         assertThat(entry.getBranchId()).isEqualTo(3L);
         assertThat(entry.getSummary()).isEqualTo("Approved adjustment of -6 units");
         assertThat(entry.getCreatedBy()).isEqualTo("SYSTEM");
+        assertThat(entry.getActorRole()).isNull();
         assertThat(entry.getCreatedAt()).isAfterOrEqualTo(before);
 
         JsonNode beforeJson = jsonMapper.readTree(entry.getBeforeState());
@@ -61,6 +63,32 @@ class AuditRecorderIT {
         assertThat(beforeJson.get("status").asString()).isEqualTo("PENDING");
         assertThat(afterJson.get("status").asString()).isEqualTo("APPROVED");
         assertThat(afterJson.get("quantity").asInt()).isEqualTo(-6);
+    }
+
+    @Test
+    void explicitActorOverridesTheCurrentActorAndStoresTheRole() {
+        String staffEntityId = uniqueId();
+        String anonymousEntityId = uniqueId();
+
+        tx.executeWithoutResult(status -> {
+            auditRecorder.record(AuditEntryRequest.of("LOGIN_SUCCEEDED", "STAFF_USER", staffEntityId)
+                    .withActor(CurrentActor.staff(7, "BRANCH_MANAGER")));
+            auditRecorder.record(AuditEntryRequest.of("LOGIN_FAILED", "STAFF_USER", anonymousEntityId)
+                    .withActor(CurrentActor.ANONYMOUS)
+                    .withSummary("Wrong password"));
+        });
+
+        AuditLogEntry staff = repository
+                .findByEntityTypeAndEntityIdOrderByIdAsc("STAFF_USER", staffEntityId)
+                .getFirst();
+        assertThat(staff.getCreatedBy()).isEqualTo("STAFF:7");
+        assertThat(staff.getActorRole()).isEqualTo("BRANCH_MANAGER");
+
+        AuditLogEntry anonymous = repository
+                .findByEntityTypeAndEntityIdOrderByIdAsc("STAFF_USER", anonymousEntityId)
+                .getFirst();
+        assertThat(anonymous.getCreatedBy()).isEqualTo("ANONYMOUS");
+        assertThat(anonymous.getActorRole()).isNull();
     }
 
     @Test

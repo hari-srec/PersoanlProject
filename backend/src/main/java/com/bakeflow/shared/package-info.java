@@ -6,6 +6,8 @@
  * business logic.
  */
 @ApplicationModule(displayName = "Shared", type = ApplicationModule.Type.OPEN)
+@NullMarked
 package com.bakeflow.shared;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

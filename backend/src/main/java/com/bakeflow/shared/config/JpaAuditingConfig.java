@@ -20,7 +20,7 @@ public class JpaAuditingConfig {
 
     @Bean
     AuditorAware<String> auditorAware(CurrentActorProvider actorProvider) {
-        return () -> Optional.of(actorProvider.currentActor());
+        return () -> Optional.of(actorProvider.currentActor().key());
     }
 
     @Bean

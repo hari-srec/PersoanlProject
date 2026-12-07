@@ -9,6 +9,7 @@ import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import org.hibernate.Hibernate;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -28,45 +29,45 @@ public abstract class BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private @Nullable Long id;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
+    private @Nullable Instant createdAt;
 
     @CreatedBy
     @Column(name = "created_by", nullable = false, updatable = false, length = 64)
-    private String createdBy;
+    private @Nullable String createdBy;
 
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
+    private @Nullable Instant updatedAt;
 
     @LastModifiedBy
     @Column(name = "updated_by", nullable = false, length = 64)
-    private String updatedBy;
+    private @Nullable String updatedBy;
 
     @Version
     @Column(name = "version", nullable = false)
     private long version;
 
-    public Long getId() {
+    public @Nullable Long getId() {
         return id;
     }
 
-    public Instant getCreatedAt() {
+    public @Nullable Instant getCreatedAt() {
         return createdAt;
     }
 
-    public String getCreatedBy() {
+    public @Nullable String getCreatedBy() {
         return createdBy;
     }
 
-    public Instant getUpdatedAt() {
+    public @Nullable Instant getUpdatedAt() {
         return updatedAt;
     }
 
-    public String getUpdatedBy() {
+    public @Nullable String getUpdatedBy() {
         return updatedBy;
     }
 
@@ -76,7 +77,7 @@ public abstract class BaseEntity {
 
     /** Entities are equal when they are of the same (unproxied) class and have the same non-null id. */
     @Override
-    public final boolean equals(Object other) {
+    public final boolean equals(@Nullable Object other) {
         if (this == other) {
             return true;
         }

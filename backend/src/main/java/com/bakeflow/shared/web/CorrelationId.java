@@ -1,5 +1,6 @@
 package com.bakeflow.shared.web;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 
 /**
@@ -15,7 +16,7 @@ public final class CorrelationId {
     private CorrelationId() {}
 
     /** The current correlation ID, or {@code null} outside a request (for example in a scheduled job). */
-    public static String current() {
+    public static @Nullable String current() {
         return MDC.get(MDC_KEY);
     }
 }

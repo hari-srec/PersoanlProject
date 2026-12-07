@@ -3,6 +3,8 @@
  * this package; everything in sub-packages is internal.
  */
 @ApplicationModule(displayName = "Audit")
+@NullMarked
 package com.bakeflow.audit;
 
+import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;

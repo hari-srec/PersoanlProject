@@ -76,8 +76,8 @@ documentation/
 ├── 02-system-design/          ← ADR log, audit framework; HLD/LLD & diagrams grow per module
 ├── 03-database-design/        ← data dictionary (Phase 2: audit_log); grows per module design step
 ├── 04-api-documentation/      ← error response format; REST API reference per module
-├── 05-business-workflows/     ← end-to-end business processes                 (step 1.4)
-├── 06-security/               ← authentication, authorization, isolation      (step 1.7)
+├── 05-business-workflows/     ← business processes with sequence diagrams; grows per module
+├── 06-security/               ← authentication, authorization, permission matrix; grows per module
 ├── 07-testing/                ← test strategy and scenarios                   (step 1.7)
 ├── 08-deployment/             ← local Docker, CI pipeline; production in Phase 5
 └── 09-phase-tracking/         ← implementation status, technical debt         (step 1.1)
@@ -106,6 +106,11 @@ documentation/
 | [Error response format](04-api-documentation/error-response-format.md) | 04-api-documentation | Phase 2 |
 | [Docker architecture](08-deployment/docker-architecture.md) | 08-deployment | Phase 2 |
 | [CI pipeline](08-deployment/ci-pipeline.md) | 08-deployment | Phase 2 |
+| [Authentication API (staff)](04-api-documentation/auth-api.md) | 04-api-documentation | 3.1 design |
+| [Authentication workflows](05-business-workflows/authentication-workflows.md) | 05-business-workflows | 3.1 design |
+| [Authentication and authorization](06-security/authentication-and-authorization.md) | 06-security | 3.1 design |
+| [Permission matrix](06-security/permission-matrix.md) | 06-security | 3.1 design, grows per module |
+| [3.1 implementation plan](09-phase-tracking/plans/3.1-auth-implementation-plan.md) | 09-phase-tracking | 3.1 design |
 | [Implementation status](09-phase-tracking/implementation-status.md) | 09-phase-tracking | 1.1 |
 | [Technical debt register](09-phase-tracking/technical-debt.md) | 09-phase-tracking | 1.1 |
 
@@ -119,7 +124,7 @@ Document names below are indicative. They are confirmed when each step starts.
 | Business workflows (16 processes with sequence diagrams) | 05-business-workflows | Planned – grows with each module's design step |
 | API documentation per module (the shared error format already exists) | 04-api-documentation | Planned – grows with each module's design step |
 | High-level design, low-level design and the 9 required diagrams | 02-system-design | Planned – grows with each module |
-| Security documentation and detailed permission matrix | 06-security | Planned – grows with each module |
+| Security documentation for later modules (branch isolation in 3.2, payments in 3.10) | 06-security | Planned – grows with each module |
 | Testing strategy and scenarios | 07-testing | Planned – grows with each module |
 | Production deployment documentation (images, hosting, backups, monitoring) | 08-deployment | Planned – Phase 5 |
 | Documentation consistency review | 09-phase-tracking | Planned – when MVP-A is complete |

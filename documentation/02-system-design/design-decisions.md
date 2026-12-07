@@ -40,7 +40,16 @@
 33. [ADR-032 – Invoice printing: browser print first, server PDF later](#adr-032--invoice-printing-browser-print-first-server-pdf-later)
 34. [ADR-033 – Email via Spring Mail; Mailpit in development](#adr-033--email-via-spring-mail-mailpit-in-development)
 35. [ADR-034 – Razorpay integration through the official Java SDK behind PaymentGateway](#adr-034--razorpay-integration-through-the-official-java-sdk-behind-paymentgateway)
-36. [How to Add a New ADR](#how-to-add-a-new-adr)
+36. [ADR-035 – Staff accounts are owned by the auth module](#adr-035--staff-accounts-are-owned-by-the-auth-module)
+37. [ADR-036 – Roles and permissions: reference tables, one role per staff user, permissions resolved on the server](#adr-036--roles-and-permissions-reference-tables-one-role-per-staff-user-permissions-resolved-on-the-server)
+38. [ADR-037 – Refresh tokens: opaque, hashed, rotated, grouped in sessions with reuse detection](#adr-037--refresh-tokens-opaque-hashed-rotated-grouped-in-sessions-with-reuse-detection)
+39. [ADR-038 – CSRF: no CSRF tokens; SameSite=Strict cookie plus Origin allow-list on cookie endpoints](#adr-038--csrf-no-csrf-tokens-samesitestrict-cookie-plus-origin-allow-list-on-cookie-endpoints)
+40. [ADR-039 – Password hashing and policy](#adr-039--password-hashing-and-policy)
+41. [ADR-040 – Account lockout after repeated failed logins](#adr-040--account-lockout-after-repeated-failed-logins)
+42. [ADR-041 – First SUPER_ADMIN bootstrapped from environment variables](#adr-041--first-super_admin-bootstrapped-from-environment-variables)
+43. [ADR-042 – Endpoint authorization with @RequiresPermission, deny by default](#adr-042--endpoint-authorization-with-requirespermission-deny-by-default)
+44. [ADR-043 – Audit records the actor's role; explicit actor for authentication events](#adr-043--audit-records-the-actors-role-explicit-actor-for-authentication-events)
+45. [How to Add a New ADR](#how-to-add-a-new-adr)
 
 ---
 
@@ -92,6 +101,15 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-032 | Invoice printing: browser print first, server PDF later | Accepted | NFR-40, FR-BR-24 | – |
 | ADR-033 | Email via Spring Mail; Mailpit in development | Accepted (amended Phase 2) | AS-58, FR-CUS-03 | – |
 | ADR-034 | Razorpay integration through the official Java SDK behind PaymentGateway | Accepted | FR-CUS-14, NFR-18 | – |
+| ADR-035 | Staff accounts are owned by the auth module | Accepted (3.1 design) | NFR-13, NFR-34 | OQ-32 |
+| ADR-036 | Roles and permissions: reference tables, one role per staff user, permissions resolved on the server | Accepted (3.1 design) | AS-22, BR-14, NFR-15 | OQ-28 |
+| ADR-037 | Refresh tokens: opaque, hashed, rotated, grouped in sessions with reuse detection | Accepted (3.1 design) | NFR-14 | OQ-29, OQ-31 |
+| ADR-038 | CSRF: no CSRF tokens; SameSite=Strict cookie plus Origin allow-list on cookie endpoints | Accepted (3.1 design) | NFR-14, NFR-16 | – |
+| ADR-039 | Password hashing and policy | Accepted (3.1 design) | NFR-13 | OQ-30 |
+| ADR-040 | Account lockout after repeated failed logins | Accepted (3.1 design) | NFR-19 | OQ-33 |
+| ADR-041 | First SUPER_ADMIN bootstrapped from environment variables | Accepted (3.1 design) | NFR-13 | OQ-34 |
+| ADR-042 | Endpoint authorization with @RequiresPermission, deny by default | Accepted (3.1 design) | NFR-15, BR-14 | – |
+| ADR-043 | Audit records the actor's role; explicit actor for authentication events | Accepted (3.1 design) | NFR-29, BR-15 | – |
 
 ---
 
@@ -339,7 +357,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Pin exact versions (Maven explicit versions; npm `save-exact` plus a committed lock file). Let the Spring Boot BOM manage the libraries it covers; override only with a documented reason. Adopt the latest stable release that has full ecosystem compatibility. Wait 14 days before adopting new releases, except for security fixes. Dependabot opens weekly update PRs. Use LTS runtimes (Java, Node, MySQL). Record each verification date in [technology-stack.md](../01-technology-stack/technology-stack.md#5-version-policy).
 - **Alternatives considered:** *version ranges or `latest`* (unrepeatable); *never upgrading* (security risk).
 - **Consequences:** ✅ Reproducible builds and controlled upgrades. ⚠️ Upgrades need regular attention (weekly Dependabot review).
-- **Amendment (07-Dec-2026, Phase 2):** (1) The 14-day rule also applies to **npm packages including transitive ones** (installed with `npm install --before=<cut-off>`), **Docker image tags** and **GitHub Actions** tags. (2) **Security exception used:** npm `overrides` pin `cross-spawn` 7.1.2 and `minimatch` 11.0.10 (released after the cut-off) to fix advisories in ESLint's dependencies; tracked as TD-11. (3) Dependabot is configured with a **14-day cooldown**, so its pull requests already respect the rule; security updates bypass it. (4) A companion artifact we pin must use the **same version as the library a BOM-managed dependency brings in** (ArchUnit `archunit-junit5` 1.4.2 to match the ArchUnit core 1.4.2 required by Spring Modulith 2.1.3).
+- **Amendment (07-Dec-2026, Phase 2):** (1) The 14-day rule also applies to **npm packages including transitive ones** (installed with `npm install --before=<cut-off>`), **Docker image tags** and **GitHub Actions** tags. (2) **Security exception used:** npm `overrides` pin `cross-spawn` 7.1.2 and `minimatch` 11.0.10 (released after the cut-off) to fix advisories in ESLint's dependencies; tracked as TD-11. (3) Dependabot is configured with a **14-day cooldown**, so its pull requests already respect the rule; security updates bypass it. Ignore rules (07-Dec-2026) keep it inside accepted decisions: no Spring Boot / Spring Modulith minor or major upgrades before the planned 4.2 upgrade (ADR-016), no TypeScript major upgrades, no MySQL image ≥ 9 (ADR-019). (4) **Rule 8, accepted by the owner on 07-Dec-2026:** a companion artifact we pin must use the **same version as the library a BOM-managed dependency brings in** (ArchUnit `archunit-junit5` 1.4.2 to match the ArchUnit core 1.4.2 required by Spring Modulith 2.1.3).
 
 ## ADR-018 – Maven with the Maven Wrapper
 
@@ -393,6 +411,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - *RS256 (asymmetric keys):* needed only when other services validate tokens without the secret.
   - *External identity provider (Keycloak):* too heavy for now.
 - **Consequences:** ✅ Versions managed by Spring Boot; standard Spring Security integration. ⚠️ HS256 means the same secret signs and verifies, so it must be kept out of code and rotated if leaked. Switch to RS256 if tokens are ever validated elsewhere.
+- **Amendment (proposed, 3.1 design, 07-Dec-2026):** the token carries a **single `role` claim** instead of a role list (one role per staff user, ADR-036); permissions are **not** in the token. Added claims: `pt` (principal type), `org` (organization ID, absent for SUPER_ADMIN), `sid` (session ID, ADR-037), `pcr` (password change required, ADR-039), `jti`. `iss` = `bakeflow`, `aud` = `bakeflow-api`. The JOSE header has `typ: at+jwt` (RFC 9068). Validation is pinned to **HS256** and checks `iss`, `aud`, `typ`, `exp` (clock skew at most 30 s) and `pt`. The secret comes from `BAKEFLOW_AUTH_JWT_SECRET` (Base64, at least 32 bytes = 256 bits). Start-up fails if it is missing or too short in any profile except `dev`, whose default lives only in `application-dev.yml`; tests supply their own key in `src/test/resources/application-test.yml`. Rotating the secret invalidates all access tokens, and clients recover silently through refresh. Details: [authentication-and-authorization.md](../06-security/authentication-and-authorization.md).
 
 ## ADR-024 – Token storage in the browser and same-origin deployment
 
@@ -401,6 +420,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** The **access token** (15 minutes) is held **in memory only** (JavaScript variable or React context) and sent in the `Authorization` header. The **refresh token** is an opaque random value in an **HttpOnly, Secure, SameSite=Strict cookie** scoped to the refresh endpoint path; it is stored **hashed** in MySQL and rotated on every use. The SPA and API are served from the **same origin** (Vite dev proxy locally, a reverse proxy in production), so normal operation needs no CORS. CORS stays configured with an explicit, empty-by-default allow-list.
 - **Alternatives considered:** *tokens in `localStorage`* (readable by any injected script); *everything in cookies with server sessions* (stateful, needs CSRF tokens on all writes).
 - **Consequences:** ✅ Injected scripts cannot read the refresh token; SameSite=Strict blocks cross-site use of the cookie. ⚠️ A page reload loses the in-memory access token, so the app calls `/auth/refresh` on start-up. ⚠️ The refresh endpoint must also check the `Origin` header.
+- **Amendment (proposed, 3.1 design, 07-Dec-2026):** staff endpoints live under `/api/v1/auth/staff/…`; the staff cookie is `bakeflow_staff_refresh` with `Path=/api/v1/auth/staff` (customers get their own cookie and path in 3.9). Refresh tokens are grouped in sessions with an absolute lifetime and reuse detection (ADR-037). The Origin check and the CSRF reasoning are in ADR-038. `Secure` can be switched off only in the `dev` profile, because some browsers reject `Secure` cookies on `http://localhost`.
 
 ## ADR-025 – ShedLock for scheduled jobs
 
@@ -485,6 +505,128 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Use the official **`razorpay-java`** SDK, wrapped by BakeFlow's `PaymentGateway` interface in the `payment` module. Signatures are verified with the SDK's utilities. In tests, Razorpay's HTTP API is replaced by **WireMock**. Keys come from environment variables (test keys in development).
 - **Alternatives considered:** *calling the REST API with `RestClient`* (full control, more code); *a third-party wrapper library*.
 - **Consequences:** ✅ Less code; officially maintained signature checks. ⚠️ The SDK brings its own HTTP and JSON libraries, so check for dependency conflicts when it is added (module 3.10).
+
+## ADR-035 – Staff accounts are owned by the auth module
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-32 resolved)
+- **Context:** Coding-conventions §2.1 placed "staff user" in the `organization` module (3.2), but login (3.1) needs staff accounts first. Staff also need an organization reference before the `organization` table exists.
+- **Decision:** The **`auth` module owns the `staff_user` table**: identity (username, name, email), credentials, role, active flag and login state. In 3.2 the `organization` module manages staff (create, deactivate, reset password, change role) **through a published `StaffAccountApi` in the auth module root**, and owns **branch assignment** itself. **Rule for 3.2:** deactivating a staff user or changing their role **revokes all their sessions immediately** (`ACCOUNT_DEACTIVATED` / `ROLE_CHANGED`), so no new access token is issued; an access token already in the browser stays valid for at most 15 minutes (OQ-36). Usernames are stored in lower case and are unique regardless of case. `staff_user.organization_id` is created now as a nullable `BIGINT` without a foreign key; 3.2 adds `fk_staff_user_organization_id` when `organization` exists. `NULL` is allowed only for SUPER_ADMIN (system scope), enforced by the application now and by 3.2 tests.
+- **Alternatives considered:** *`organization` owns `staff_user`, `auth` owns a separate `staff_credential` table* (two tables for one account, and auth would depend on 3.2 for its core entity); *create a minimal `organization` table in 3.1* (pulls 3.2 scope forward); *dummy organization row seeded in 3.1* (fake data in production).
+- **Consequences:** ✅ 3.1 is self-contained; security-critical columns live in one module. ✅ No forward dependency on 3.2. ⚠️ Coding-conventions §2.1 is updated: `auth` owns staff accounts, `organization` owns branch assignment. ⚠️ Until 3.2, nothing stops an invalid `organization_id` in the database (only the bootstrap admin, with `NULL`, exists).
+
+## ADR-036 – Roles and permissions: reference tables, one role per staff user, permissions resolved on the server
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-28 resolved)
+- **Context:** AS-22 fixes five roles but requires a permission table so custom roles can be added later. Later modules need fine-grained checks (for example "approve adjustment"). ADR-023 listed "roles" as a token claim.
+- **Decision:**
+  - Tables `role`, `permission` and `role_permission`, seeded by Flyway. They are **reference tables**: changed only by migrations, never by the application. A new table kind in coding-conventions §4.2 with standard columns `id`, `code`, `created_at`, `created_by`.
+  - **One role per staff user** (`staff_user.role_id`). Branch scope comes from branch assignments (3.2), not from the role.
+  - Permission codes are `UPPER_SNAKE_CASE` `<MODULE>_<RESOURCE>_<ACTION>` (for example `INVENTORY_ADJUSTMENT_APPROVE`). **Each module owns its permissions**: it declares the constants in a `XPermissions` class in its root package and seeds the `permission` and `role_permission` rows in its own migration.
+  - The access token carries only the **role code**. At request time, authorities are built from an in-memory `role → permissions` map loaded from the database at start-up (reference data changes only with a deployment).
+  - Scope (organization, branch) is **not** encoded in permission codes. It is checked separately in application services (BR-14, 3.2).
+- **Alternatives considered:** *permissions inside the JWT* (tokens grow with every module, and permission changes wait for token expiry); *roles as a Java enum only* (contradicts AS-22); *many roles per user or a role per branch* (more flexible, rarely needed by bakeries, complicates every check); *Spring `RoleHierarchy`* (implicit grants are harder to review than an explicit matrix).
+- **Consequences:** ✅ Small tokens; one reviewable matrix ([permission-matrix.md](../06-security/permission-matrix.md)). ✅ Modules add permissions without touching auth code. ⚠️ An integration test must prove that every permission used in code exists in the database and the other way round.
+
+## ADR-037 – Refresh tokens: opaque, hashed, rotated, grouped in sessions with reuse detection
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-29, OQ-31 resolved)
+- **Context:** ADR-024 keeps the refresh token in an HttpOnly cookie, stored hashed and rotated. NFR-14 limits refresh tokens to 7 days and requires revocation on logout or deactivation. A stolen refresh token must not stay usable.
+- **Decision:**
+  - A refresh token is **32 random bytes from `SecureRandom`, Base64URL-encoded** (43 characters). It carries no meaning and is not a JWT.
+  - The server stores only its **SHA-256 hash** (hex). That is sufficient because the token has 256 bits of entropy; a slow password hash is not needed.
+  - Every login creates a **session** (`staff_session`, the token "family"). Each refresh **rotates**: the presented token is marked used and a new token in the same session is issued.
+  - **Reuse detection:** presenting a token that was already used, or one that belongs to a revoked session, **revokes the whole session**. This is audited as `REFRESH_TOKEN_REUSE_DETECTED`, and the request gets the same `401` as any invalid token.
+  - Sessions have an **absolute lifetime** of **12 hours** for staff (configurable; OQ-29). Refresh tokens never outlive their session. Re-authentication for sensitive POS actions is decided in 3.8.
+  - Logout revokes the session. A password change revokes all sessions of that user and starts a new one. Deactivation and role changes (3.2) revoke all sessions immediately.
+  - The access token carries the session ID (`sid`) for logs and audit.
+  - The frontend serialises refreshes across browser tabs with the **Web Locks API** (one refresh at a time per browser), so tabs do not race each other into false reuse detection.
+  - **Fallback, recorded but not implemented:** if strict detection causes too many false logouts in practice (lost responses on shop Wi-Fi), a **~10-second grace window** can be added in which the just-rotated token is answered with `401` without revoking the session.
+- **Alternatives considered:** *JWT refresh tokens* (cannot be revoked without a store anyway); *no rotation* (a stolen token works until it expires); *BCrypt for token hashes* (slow for no benefit with random tokens); *a reuse grace period* (tolerates lost responses on flaky networks, but weakens detection; kept as the fallback above; OQ-31 decided strict).
+- **Consequences:** ✅ A stolen refresh token is detected the first time both the thief and the owner use it. ✅ Logout and deactivation really end sessions. ⚠️ Rows accumulate: a clean-up job (with ShedLock, ADR-025) deletes expired sessions and tokens from module 3.6 (TD-14). ⚠️ A lost refresh response on a bad network logs the user out (audited as reuse).
+
+## ADR-038 – CSRF: no CSRF tokens; SameSite=Strict cookie plus Origin allow-list on cookie endpoints
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; replaces TD-02)
+- **Context:** Phase 2 disabled Spring Security's CSRF protection (TD-02). Bearer-token requests cannot be forged cross-site, because browsers never attach the `Authorization` header automatically. Only the refresh and logout endpoints rely on a cookie.
+- **Decision:**
+  - Spring's CSRF token mechanism stays **disabled** for the whole API.
+  - The refresh cookie is `HttpOnly`, `Secure` (configurable off only in the `dev` profile), **`SameSite=Strict`**, and `Path=/api/v1/auth/staff`, so it is sent only to the staff refresh and logout endpoints.
+  - **Login, refresh and logout** require an **`Origin` header that matches a configured allow-list** (`bakeflow.auth.allowed-origins`). A missing or foreign `Origin` returns `403 AUTH_ORIGIN_NOT_ALLOWED`. Applying it to login also blocks login CSRF and scripted logins from other sites.
+  - CORS stays closed (ADR-024), so foreign pages cannot read responses or send custom headers.
+- **Alternatives considered:** *Spring's double-submit CSRF token* (works, but adds a token round-trip to every SPA start-up for two endpoints that SameSite and Origin already protect); *a custom header such as `X-Requested-With`* (equivalent protection, but less explicit than an allow-list); *SameSite only* (one layer; older browsers and some edge cases do not honour it).
+- **Consequences:** ✅ Two independent defences on the only cookie-authenticated endpoints; no CSRF token plumbing in the SPA. ⚠️ Non-browser clients (curl, Bruno) must send an allowed `Origin` header to log in, refresh or log out. ⚠️ The allow-list must be set per environment.
+
+## ADR-039 – Password hashing and policy
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-30 resolved)
+- **Context:** NFR-13 requires BCrypt with cost ≥ 12. NIST SP 800-63B favours length over composition rules and recommends checking against common passwords. BCrypt only uses the first 72 bytes of a password.
+- **Decision:**
+  - Hash with a **`DelegatingPasswordEncoder` whose default is `BCryptPasswordEncoder(12)`**. Stored hashes carry the `{bcrypt}` prefix, so a future algorithm (for example Argon2) can be introduced without a mass reset.
+  - **Policy:** **12–64 characters and at most 72 bytes in UTF-8** (BCrypt's limit; both are validated, because 64 Tamil letters or emoji can exceed 72 bytes). The minimum is configurable (OQ-30). Violations return `400 AUTH_PASSWORD_POLICY_VIOLATION` with one `errors` entry per broken rule. There are **no composition rules**. A password is rejected if it is on a bundled common-password list (top 10,000), contains the username, or equals the current password. Spaces and any Unicode characters are allowed.
+  - A staff user can have **`is_password_change_required`** set: after bootstrap (ADR-041), and later after an admin password reset (FR-BR-38, 3.2). While it is set, the access token carries `pcr: true` and grants only the "own profile" and "own password" permissions. Every other endpoint returns `403 AUTH_PASSWORD_CHANGE_REQUIRED`.
+  - Passwords never appear in logs, audit snapshots, exception messages or API responses.
+- **Alternatives considered:** *Argon2id as default* (stronger against GPUs, but NFR-13 names BCrypt and BCrypt has no native dependency); *composition rules* (NIST advises against them; they lead to predictable passwords); *a breached-password API such as HIBP* (an external call during password changes; reconsider in Phase 5).
+- **Consequences:** ✅ Standard, auditable hashing; an upgrade path. ⚠️ BCrypt cost 12 takes about 250 ms per check, which is acceptable for login but must not be used in per-request paths. ⚠️ A 12-character minimum is a change for counter staff, who will need short guidance on using passphrases.
+
+## ADR-040 – Account lockout after repeated failed logins
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-33 resolved)
+- **Context:** NFR-19 requires locking or throttling after 5 failed attempts in 15 minutes per account. Redis-based rate limiting is deferred to Phase 4.
+- **Decision:**
+  - Per-account counters on `staff_user` (`failed_login_count`, `last_failed_login_at`, `locked_until`).
+  - **5 failures within a 15-minute window lock the account for 15 minutes.** All three values are configurable. The counter restarts when the last failure is older than the window, and is cleared by a successful login.
+  - **Wrong current passwords on "change own password" count as failures too**, so a stolen access token cannot be used to guess the password.
+  - **Every login failure looks the same** (OQ-33 = No): unknown username, wrong password, locked account and inactive account all return `401 AUTH_LOGIN_FAILED` with the message *"Invalid username or password, or the account is temporarily locked. Try again later or contact your manager."* The real reason is recorded **only in the audit log**.
+  - To keep timing equal, a BCrypt comparison runs on every attempt: against the stored hash, or a dummy hash for unknown users. For a locked account its result is ignored, so the lock never reveals whether a guess was right.
+  - When failures on **change own password** lock the account, all of that user's sessions are revoked as well, because only someone holding a valid access token can reach that endpoint. Locks caused by login failures leave existing sessions alone, so an attacker cannot sign a manager out of the POS just by typing wrong passwords.
+  - Locking is audited (`ACCOUNT_LOCKED`). Unlocking happens automatically when the lock expires; an admin unlock action arrives with staff management in 3.2.
+  - Login bookkeeping columns are updated with targeted `UPDATE` statements that do **not** change `version`, `updated_at` or `updated_by`, so logins never conflict with an admin editing the account.
+- **Alternatives considered:** *IP-based throttling* (needs a shared store; shop staff share one public IP); *progressive delays* (harder to explain to staff); *CAPTCHA* (poor fit for a POS); *permanent lock until admin unlock* (an easy denial-of-service against managers).
+- **Consequences:** ✅ Meets NFR-19 without Redis. ✅ Responses reveal neither account existence nor lock state. ⚠️ An attacker who knows a username can keep that account locked (denial of service); the 15-minute auto-unlock limits the damage, and audit entries show the attack. ⚠️ A locked staff member sees only the generic message, so managers need to know to check the audit log (or wait 15 minutes); the admin unlock arrives in 3.2.
+
+## ADR-041 – First SUPER_ADMIN bootstrapped from environment variables
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; OQ-34 resolved)
+- **Context:** Staff management arrives in 3.2, and nobody can log in to create the first account. Hard-coded or migration-seeded passwords are not acceptable.
+- **Decision:**
+  - At start-up, **only when the `staff_user` table is empty**, a bootstrap runner creates one SUPER_ADMIN from `BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME`, `BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD` and `BAKEFLOW_BOOTSTRAP_ADMIN_FULL_NAME`.
+  - The password must pass the password policy, and the account is created with `is_password_change_required = true`. The action is audited as `STAFF_USER_BOOTSTRAPPED` with actor `SYSTEM`; the snapshot holds the username and role, never the password.
+  - **Only the `dev` profile provides default values.** In any other profile, an empty table plus missing variables **stops start-up** with a clear message. Once any staff exists, the variables are ignored and can be removed.
+  - Concurrent start of two instances is safe because of the unique username: the second insert fails and is ignored.
+  - Tests disable the runner (`bakeflow.auth.bootstrap.enabled=false`) and create their own users.
+- **Alternatives considered:** *Flyway seed with a known password* (the same password in every installation); *a command-line tool* (extra tooling for a one-off step); *warn and continue* (a production system nobody can log in to).
+- **Consequences:** ✅ No password in the repository; the first login forces a personal password. ⚠️ The operator must set the variables for the first production start.
+
+## ADR-042 – Endpoint authorization with @RequiresPermission, deny by default
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026)
+- **Context:** Phase 2 denied everything except a few public paths. Later modules need a consistent, testable way to state who may call each endpoint.
+- **Decision:**
+  - **URL rules (`SecurityFilterChain`)** decide only *public vs authenticated*. Public: `POST /api/v1/auth/staff/login`, `/refresh` and `/logout`; `GET /api/v1/system/**`; health; OpenAPI and Swagger (TD-05). Everything else requires a valid staff access token.
+  - **Method security (`@EnableMethodSecurity`)** decides *which permission*. Every controller method carries exactly one of:
+    - **`@RequiresPermission("CODE")`**: a meta-annotation for `@PreAuthorize("hasAuthority('{value}')")`, using Spring Security's annotation templates.
+    - **`@AuthenticatedOnly`**: any signed-in staff, for example logout.
+    - **`@PublicEndpoint`**: documents that the URL rules allow anonymous access.
+  - An **ArchUnit rule** fails the build if a controller method has none of them.
+  - Organization and branch scope checks (BR-14) live in application services and are built in 3.2.
+  - The annotations live in `shared.security`. Permission constants live in each module's root package (ADR-036).
+- **Alternatives considered:** *URL-pattern rules only* (permission matrix spread across one large configuration class; easy to miss new endpoints); *`@PreAuthorize` with raw SpEL everywhere* (typos are only found at runtime); *checks only in services* (endpoint permissions harder to see and to test with `@WebMvcTest`).
+- **Consequences:** ✅ Every endpoint's permission is visible next to its code, enforced by a test, and testable in web-layer tests. ⚠️ Services called by other modules must still check scope; the annotation only protects HTTP entry points.
+
+## ADR-043 – Audit records the actor's role; explicit actor for authentication events
+
+- **Status:** Accepted (3.1 design, accepted 07-Dec-2026; replaces TD-03 and TD-12)
+- **Context:** NFR-29 requires "who (user ID and role)". During login, nobody is authenticated yet, but the audit entry must name the account. Failed logins have no authenticated actor at all.
+- **Decision:**
+  - A new migration adds **`audit_log.actor_role VARCHAR(30) NULL`**.
+  - `CurrentActorProvider` returns a **`CurrentActor(key, role)`** record. Its implementation in the auth module reads the authenticated staff principal (`STAFF:<id>`, role code) and falls back to `SYSTEM` (role `NULL`) when no user is signed in, for example in scheduled jobs.
+  - `AuditEntryRequest` gains **`withActor(CurrentActor)`** to override the actor. Only the auth module uses it:
+    - successful login: the account that logged in
+    - failed login and lockout: the new actor key **`ANONYMOUS`**, with the account as the entity, if it exists
+  - JPA auditing (`created_by`/`updated_by`) uses the same provider. The logging context (MDC) gains `staffId`.
+  - Failed logins for **unknown usernames** are audited without storing the typed username, because people sometimes type their password into the username field.
+- **Alternatives considered:** *a role column taken from the current role at viewing time* (wrong after role changes); *encoding the role in the actor key* (`STAFF:12:BRANCH_MANAGER` breaks the key format used in every table); *not auditing failed logins* (loses brute-force evidence).
+- **Consequences:** ✅ Meets NFR-29 for user actions. ✅ Rows written before 3.1 keep `actor_role = NULL`. ⚠️ Failed logins can be used to flood `audit_log` until rate limiting arrives in Phase 4 (TD-15).
 
 ---
 

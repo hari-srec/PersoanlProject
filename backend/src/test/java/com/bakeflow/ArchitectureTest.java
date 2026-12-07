@@ -5,6 +5,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.bakeflow.architecture.ArchitectureRules;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -64,4 +65,9 @@ class ArchitectureTest {
             .should()
             .notHaveRawReturnType(describe("a JPA entity", (JavaClass c) -> c.isAnnotatedWith(Entity.class)))
             .because("API responses are DTO records, never entities");
+
+    /** ADR-042: deny by default (rule defined in {@link ArchitectureRules}, self-tested in AccessRuleSelfTest). */
+    @ArchTest
+    static final ArchRule everyEndpointDeclaresExactlyOneAccessRule =
+            ArchitectureRules.EVERY_ENDPOINT_DECLARES_EXACTLY_ONE_ACCESS_RULE;
 }

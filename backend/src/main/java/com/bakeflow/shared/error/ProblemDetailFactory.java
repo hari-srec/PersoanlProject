@@ -4,6 +4,7 @@ import com.bakeflow.shared.web.CorrelationId;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 
@@ -19,12 +20,16 @@ public final class ProblemDetailFactory {
 
     private ProblemDetailFactory() {}
 
-    public static ProblemDetail create(ErrorCode errorCode, String detail, String instance) {
+    public static ProblemDetail create(ErrorCode errorCode, String detail, @Nullable String instance) {
         return create(errorCode, errorCode.status(), detail, instance, List.of());
     }
 
     public static ProblemDetail create(
-            ErrorCode errorCode, HttpStatusCode status, String detail, String instance, List<FieldErrorItem> errors) {
+            ErrorCode errorCode,
+            HttpStatusCode status,
+            String detail,
+            @Nullable String instance,
+            @Nullable List<FieldErrorItem> errors) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(
                 TYPE_PREFIX + errorCode.code().toLowerCase(Locale.ROOT).replace('_', '-')));

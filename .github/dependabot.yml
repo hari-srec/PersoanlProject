@@ -2,6 +2,13 @@
 # "cooldown" makes Dependabot wait 14 days after a release before proposing it (ADR-017).
 # Security updates ignore the cooldown, which matches the ADR-017 security exception.
 # Not covered: the Testcontainers image tag in TestcontainersConfiguration.java (update it with docker-compose.yml).
+#
+# Ignore rules keep Dependabot inside accepted decisions. Rules use "update-types" where possible, because
+# update-types ignores apply to version updates only: security updates are still proposed.
+#   - Spring Boot / Spring Modulith: no minor or major upgrades until the planned 4.2 upgrade (ADR-016).
+#     Patch releases (4.1.x, 2.1.x) still come through. Remove these rules when starting the 4.2 upgrade.
+#   - TypeScript: no major upgrades (7.x is not supported by typescript-eslint yet).
+#   - MySQL image: stay on the 8.4 LTS line (ADR-019); 9.x and later are Innovation releases.
 
 version: 2
 updates:
@@ -16,6 +23,11 @@ updates:
     groups:
       maven-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: org.springframework.boot:spring-boot-starter-parent
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: org.springframework.modulith:spring-modulith-bom
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -28,6 +40,9 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -44,3 +59,7 @@ updates:
       day: monday
     cooldown:
       default-days: 14
+    ignore:
+      # Docker images receive no Dependabot security updates, so a version range is safe here.
+      - dependency-name: mysql
+        versions: [">= 9"]
