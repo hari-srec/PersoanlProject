@@ -10,7 +10,7 @@ This is the **reviewed source of truth** for which role holds which permission. 
 2. [Roles](#2-roles)
 3. [Permissions in Effect (3.1)](#3-permissions-in-effect-31)
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
-5. [Module 3.2 – Designed Permissions (pending review)](#5-module-32--designed-permissions-pending-review)
+5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-accepted)
 6. [Planned Permission Families (indicative)](#6-planned-permission-families-indicative)
 7. [How a Module Adds Permissions](#7-how-a-module-adds-permissions)
 8. [Rules](#8-rules)
@@ -58,9 +58,9 @@ Actions that need **no permission**, because their protection is the credential 
 
 Every future endpoint gets a row here in its module's design step.
 
-## 5. Module 3.2 – Designed Permissions (pending review)
+## 5. Module 3.2 – Permissions (accepted)
 
-**Status: DESIGN (07-Dec-2026).** Seeded by `V…__organization_seed_permissions.sql` once approved. Scope rules (organization, branch assignment, who-manages-whom) apply on top: [branch-access-control.md](branch-access-control.md).
+**Status: Accepted 07-Dec-2026 (implementation in progress).** Seeded by `V…__organization_seed_permissions.sql` once approved. Scope rules (organization, branch assignment, who-manages-whom) apply on top: [branch-access-control.md](branch-access-control.md).
 
 ### 5.1 Permissions
 
@@ -104,7 +104,8 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 | `GET /api/v1/branches` | `@RequiresPermission` | `ORGANIZATION_BRANCH_VIEW` |
 | `POST /api/v1/branches` | `@RequiresPermission` | `ORGANIZATION_BRANCH_MANAGE` |
 | `GET /api/v1/branches/{branchId}` | `@RequiresBranchPermission` | `ORGANIZATION_BRANCH_VIEW` |
-| `PUT /api/v1/branches/{branchId}`, `PUT …/opening-hours`, `POST …/deactivate`, `POST …/reactivate` | `@RequiresBranchPermission` | `ORGANIZATION_BRANCH_MANAGE` |
+| `PUT /api/v1/branches/{branchId}`, `PUT …/opening-hours`, `POST …/deactivate` | `@RequiresBranchWritePermission` | `ORGANIZATION_BRANCH_MANAGE` |
+| `POST /api/v1/branches/{branchId}/reactivate` | `@RequiresBranchWritePermission` + `@InactiveBranchAllowed` | `ORGANIZATION_BRANCH_MANAGE` |
 | `GET /api/v1/branches/{branchId}/staff` | `@RequiresBranchPermission` | `ORGANIZATION_STAFF_VIEW` |
 | `GET /api/v1/staff`, `GET /api/v1/staff/{staffId}` | `@RequiresPermission` | `ORGANIZATION_STAFF_VIEW` |
 | `POST /api/v1/staff`, `PUT /api/v1/staff/{staffId}`, `PUT …/role`, `PUT …/branches`, `POST …/deactivate`, `POST …/reactivate` | `@RequiresPermission` | `ORGANIZATION_STAFF_MANAGE` |

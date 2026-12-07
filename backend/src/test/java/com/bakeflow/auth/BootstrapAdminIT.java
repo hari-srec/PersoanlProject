@@ -43,6 +43,7 @@ class BootstrapAdminIT {
 
     @BeforeEach
     void emptyStaffTables() {
+        jdbc.update("DELETE FROM staff_branch_assignment");
         jdbc.update("DELETE FROM staff_refresh_token");
         jdbc.update("DELETE FROM staff_session");
         jdbc.update("DELETE FROM staff_user");

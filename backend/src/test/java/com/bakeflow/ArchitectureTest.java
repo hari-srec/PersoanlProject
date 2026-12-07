@@ -73,4 +73,9 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule mappersUseSharedConfig = ArchitectureRules.MAPPERS_USE_SHARED_CONFIG;
+
+    /** ADR-049: no unscoped look-ups of organization-owned rows (self-tested in ScopedRepositoryRuleSelfTest). */
+    @ArchTest
+    static final ArchRule organizationOwnedRepositoriesAreScoped =
+            ArchitectureRules.ORGANIZATION_OWNED_REPOSITORIES_ARE_SCOPED;
 }

@@ -28,12 +28,45 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @IntegrationTest
 class RolePermissionMatrixIT {
 
-    /** permission-matrix.md §3. */
+    /** permission-matrix.md §3 (auth) and §5.1 (organization). */
     private static final Map<String, Set<String>> EXPECTED_GRANTS = Map.of(
-            "SUPER_ADMIN", Set.of("AUTH_PROFILE_VIEW_OWN", "AUTH_PASSWORD_CHANGE_OWN"),
-            "ORG_ADMIN", Set.of("AUTH_PROFILE_VIEW_OWN", "AUTH_PASSWORD_CHANGE_OWN"),
-            "BRANCH_MANAGER", Set.of("AUTH_PROFILE_VIEW_OWN", "AUTH_PASSWORD_CHANGE_OWN"),
-            "BRANCH_STAFF", Set.of("AUTH_PROFILE_VIEW_OWN", "AUTH_PASSWORD_CHANGE_OWN"));
+            "SUPER_ADMIN",
+            Set.of(
+                    "AUTH_PROFILE_VIEW_OWN",
+                    "AUTH_PASSWORD_CHANGE_OWN",
+                    "ORGANIZATION_ORGANIZATION_MANAGE",
+                    "ORGANIZATION_STAFF_VIEW",
+                    "ORGANIZATION_STAFF_MANAGE",
+                    "ORGANIZATION_STAFF_SECURITY_MANAGE"),
+            "ORG_ADMIN",
+            Set.of(
+                    "AUTH_PROFILE_VIEW_OWN",
+                    "AUTH_PASSWORD_CHANGE_OWN",
+                    "ORGANIZATION_PROFILE_VIEW",
+                    "ORGANIZATION_PROFILE_MANAGE",
+                    "ORGANIZATION_SETTINGS_VIEW",
+                    "ORGANIZATION_SETTINGS_MANAGE",
+                    "ORGANIZATION_BRANCH_VIEW",
+                    "ORGANIZATION_BRANCH_MANAGE",
+                    "ORGANIZATION_STAFF_VIEW",
+                    "ORGANIZATION_STAFF_MANAGE",
+                    "ORGANIZATION_STAFF_SECURITY_MANAGE"),
+            "BRANCH_MANAGER",
+            Set.of(
+                    "AUTH_PROFILE_VIEW_OWN",
+                    "AUTH_PASSWORD_CHANGE_OWN",
+                    "ORGANIZATION_PROFILE_VIEW",
+                    "ORGANIZATION_SETTINGS_VIEW",
+                    "ORGANIZATION_BRANCH_VIEW",
+                    "ORGANIZATION_STAFF_VIEW",
+                    "ORGANIZATION_STAFF_MANAGE",
+                    "ORGANIZATION_STAFF_SECURITY_MANAGE"),
+            "BRANCH_STAFF",
+            Set.of(
+                    "AUTH_PROFILE_VIEW_OWN",
+                    "AUTH_PASSWORD_CHANGE_OWN",
+                    "ORGANIZATION_PROFILE_VIEW",
+                    "ORGANIZATION_BRANCH_VIEW"));
 
     private static JavaClasses mainClasses;
 

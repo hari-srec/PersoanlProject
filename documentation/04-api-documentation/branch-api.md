@@ -1,6 +1,6 @@
 # BakeFlow – Branch API
 
-> **Module:** 3.2 `organization` · **Status:** DESIGN, pending owner review (07-Dec-2026) · **Requirements:** FR-ADM-02, BR-14, NFR-15 · **Decisions:** ADR-010, ADR-045, ADR-046, ADR-048 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
+> **Module:** 3.2 `organization` · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-02, BR-14, NFR-15 · **Decisions:** ADR-010, ADR-045, ADR-046, ADR-048 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
 
 ## Table of Contents
 
@@ -18,15 +18,16 @@
 | `GET` | `/branches` | `ORGANIZATION_BRANCH_VIEW` | Returns only branches the caller may access |
 | `POST` | `/branches` | `ORGANIZATION_BRANCH_MANAGE` | – (organization level) |
 | `GET` | `/branches/{branchId}` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_VIEW)` | Yes |
-| `PUT` | `/branches/{branchId}` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_MANAGE)` | Yes |
-| `PUT` | `/branches/{branchId}/opening-hours` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_MANAGE)` | Yes |
-| `POST` | `/branches/{branchId}/deactivate` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_MANAGE)` | Yes |
-| `POST` | `/branches/{branchId}/reactivate` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_MANAGE)` | Yes (ORG_ADMIN may access inactive branches) |
+| `PUT` | `/branches/{branchId}` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
+| `PUT` | `/branches/{branchId}/opening-hours` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
+| `POST` | `/branches/{branchId}/deactivate` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
+| `POST` | `/branches/{branchId}/reactivate` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` + `@InactiveBranchAllowed` | Yes (the only write allowed on an inactive branch) |
 | `GET` | `/branches/{branchId}/staff` | `@RequiresBranchPermission(ORGANIZATION_STAFF_VIEW)` | Yes |
 
 ## 2. Common Rules
 
-- **Branch check (ADR-048):** branch unknown **or in another organization → `404 SHARED_RESOURCE_NOT_FOUND`**; branch of the caller's organization but not assigned (or inactive, for branch roles) → `403 ORGANIZATION_BRANCH_ACCESS_DENIED`. SUPER_ADMIN gets `404` (no organization; use `/platform/organizations/{id}/branches`).
+- **Branch check (ADR-048):** evaluated from **current** database data on every request (organization active, branch, assignments; cached at most for one request). Branch unknown **or in another organization → `404 SHARED_RESOURCE_NOT_FOUND`**; branch of the caller's organization but not assigned (or inactive, for branch roles) → `403 ORGANIZATION_BRANCH_ACCESS_DENIED`; caller's organization inactive → `403 ORGANIZATION_INACTIVE`. SUPER_ADMIN gets `404` (no organization; use `/platform/organizations/{id}/branches`).
+- **Inactive branches:** reads stay allowed for ORG_ADMIN (history, reports); every write is rejected with **`409 ORGANIZATION_BRANCH_INACTIVE`** (the request is valid but conflicts with the branch's current state; reactivation resolves it), except reactivation itself.
 - **Code (ADR-045):** exactly three capital letters; unique per organization **including deactivated branches**; never reused; **cannot be changed** (there is no `code` field in `PUT`).
 - **Opening hours (ADR-046):** seven entries, Monday (1) to Sunday (7), times in IST `HH:mm`, `opensAt < closesAt`, or `closed: true`.
 - **Optimistic locking** with `version`; stale → `409 SHARED_CONFLICT`.
@@ -71,8 +72,8 @@
 
 | Caller | Result |
 |--------|--------|
-| ORG_ADMIN | All branches of the organization; `?active=true|false` filter (default: all) |
-| BRANCH_MANAGER, BRANCH_STAFF | Only **assigned and active** branches (this list drives the header branch switcher) |
+| ORG_ADMIN | Branches of the organization; `?active=true|false|all` (**default `true`**, so deactivated branches are hidden from the switcher; the admin branch list asks for `all`) |
+| BRANCH_MANAGER, BRANCH_STAFF | Only **assigned and active** branches (this list drives the header branch switcher); the `active` parameter is ignored |
 | SUPER_ADMIN | `404` (use the platform endpoint) |
 
 Sorted by `code`. No pagination (at most 10 branches, AS-30).
@@ -110,7 +111,7 @@ ORG_ADMIN. Body `{ "openingHours": [ …7 entries… ], "version": 4 }` (the bra
 
 ### POST /branches/{branchId}/deactivate · /reactivate
 
-ORG_ADMIN. Body `{ "version": 4 }`. Deactivation keeps staff assignments (so reactivation restores access) but branch roles lose access to the branch at once; later modules refuse new business for it (`409 ORGANIZATION_BRANCH_INACTIVE`). Deactivating an inactive branch returns `409 ORGANIZATION_BRANCH_INACTIVE`; reactivating an active branch returns `409 SHARED_CONFLICT` ("The branch is already active."). Staff left without any active branch can still log in but see no branch (UI message "You are not assigned to an active branch").
+ORG_ADMIN. Body `{ "version": 4 }`. Deactivation keeps staff assignments (so reactivation restores access). From the next request: branch roles have no access to the branch; ORG_ADMIN can still read its data; every write to it returns `409 ORGANIZATION_BRANCH_INACTIVE`. Staff assigned **only** to this branch stay active but have no branch access; they can still log in (UI: "You are not assigned to an active branch"), and the admin staff list flags them (`hasActiveBranch: false`). Deactivating an inactive branch returns `409 ORGANIZATION_BRANCH_INACTIVE`; reactivating an active branch returns `409 SHARED_CONFLICT` ("The branch is already active.").
 
 ### GET /branches/{branchId}/staff
 

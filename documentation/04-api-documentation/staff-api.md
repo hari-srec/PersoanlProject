@@ -1,6 +1,6 @@
 # BakeFlow – Staff API (employee management)
 
-> **Module:** 3.2 `organization` (accounts via auth's `StaffAccountApi`) · **Status:** DESIGN, pending owner review (07-Dec-2026) · **Requirements:** FR-ADM-03, FR-BR-38, BR-14, BR-15, NFR-13, NFR-14 · **Decisions:** ADR-035, ADR-047, ADR-050, ADR-051 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes)
+> **Module:** 3.2 `organization` (accounts via auth's `StaffAccountApi`) · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-03, FR-BR-38, BR-14, BR-15, NFR-13, NFR-14 · **Decisions:** ADR-035, ADR-047, ADR-050, ADR-051 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes)
 
 ## Table of Contents
 
@@ -58,6 +58,7 @@ Always: **never yourself** (`422 ORGANIZATION_SELF_MANAGEMENT_DENIED`), **never 
   "email": null,
   "role": { "code": "BRANCH_STAFF", "name": "Branch staff", "scope": "BRANCH" },
   "branches": [ { "id": 1, "code": "ANN", "name": "Anna Nagar", "active": true } ],
+  "hasActiveBranch": true,
   "active": true,
   "locked": false,
   "lockedUntil": null,
@@ -72,7 +73,7 @@ Always: **never yourself** (`422 ORGANIZATION_SELF_MANAGEMENT_DENIED`), **never 
 }
 ```
 
-`manageable` tells the UI whether to show management buttons for the current caller (cosmetic; the server checks every action). `StaffSummaryResponse` (lists) has `id`, `username`, `fullName`, `role`, `branches`, `active`, `locked`, `lastLoginAt`, `manageable`.
+`manageable` tells the UI whether to show management buttons for the current caller (cosmetic; the server checks every action). `StaffSummaryResponse` (lists) has `id`, `username`, `fullName`, `role`, `branches`, `hasActiveBranch`, `active`, `locked`, `lastLoginAt`, `manageable`. `hasActiveBranch` is `false` for a BRANCH_MANAGER or BRANCH_STAFF whose branches are all deactivated; the admin UI flags such staff ("No active branch").
 
 ### `TemporaryPasswordResponse` (create and reset only)
 
@@ -148,7 +149,7 @@ Profile: `{ "fullName": "…", "email": "…", "version": 3 }`. Rules of section
 
 ### PUT /staff/{staffId}/role
 
-`{ "roleCode": "BRANCH_MANAGER", "branchIds": [1, 2], "version": 3 }`. `branchIds` is required when the new role needs a different branch set (for example ORG_ADMIN → none). Revokes **all** sessions of the target immediately (`ROLE_CHANGED`). Errors: `403 ORGANIZATION_STAFF_MANAGEMENT_DENIED` (granting a role at or above your own, for example a manager granting ORG_ADMIN), `422 ORGANIZATION_SELF_MANAGEMENT_DENIED` (own role), `422 ORGANIZATION_LAST_ORG_ADMIN`, `422 ORGANIZATION_INVALID_BRANCH_ASSIGNMENT`.
+`{ "roleCode": "BRANCH_MANAGER", "branchIds": [1, 2], "version": 3 }`. `branchIds` is required when the new role needs a different branch set (for example ORG_ADMIN → none). Revokes **all** sessions of the target immediately (`ROLE_CHANGED`). Errors: `403 ORGANIZATION_STAFF_MANAGEMENT_DENIED` (granting a role at or above your own, for example a manager granting ORG_ADMIN), `422 ORGANIZATION_SELF_MANAGEMENT_DENIED` (own role), `422 ORGANIZATION_LAST_ORG_ADMIN` (race-safe: the organization row is locked while the remaining active ORG_ADMINs are counted, ADR-047), `422 ORGANIZATION_INVALID_BRANCH_ASSIGNMENT`.
 
 ### PUT /staff/{staffId}/branches
 
@@ -164,7 +165,7 @@ Clears `failed_login_count` and `locked_until`. `200 StaffResponse`. Audit `STAF
 
 ### POST /staff/{staffId}/password-reset
 
-Generates a temporary password (ADR-051), sets `passwordChangeRequired = true` and `temporaryPasswordExpiresAt = now + 72 h`, unlocks the account, revokes all sessions. `200 TemporaryPasswordResponse`. Self: `422 ORGANIZATION_SELF_MANAGEMENT_DENIED` (use `POST /auth/staff/me/password`).
+Generates a temporary password (ADR-051: `SecureRandom`, four EFF words + two digits, ≈ 58 bits, checked against the full policy), sets `passwordChangeRequired = true` and `temporaryPasswordExpiresAt = now + 72 h`, unlocks the account, revokes all sessions. `200 TemporaryPasswordResponse`. Self: `422 ORGANIZATION_SELF_MANAGEMENT_DENIED` (use `POST /auth/staff/me/password`).
 
 ### GET /staff/{staffId}/sessions
 

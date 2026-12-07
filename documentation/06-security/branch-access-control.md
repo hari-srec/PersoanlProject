@@ -1,6 +1,6 @@
 # BakeFlow – Branch Access Control and Organization Isolation
 
-> **Module:** 3.2 `organization` (used by every later module) · **Status:** DESIGN, pending owner review (07-Dec-2026) · **Requirements:** BR-14, NFR-15, NFR-34 · **Decisions:** [ADR-047](../02-system-design/design-decisions.md#adr-047--who-may-manage-whom-staff-management-authority), [ADR-048](../02-system-design/design-decisions.md#adr-048--branch-access-control-one-service-one-annotation-404-outside-the-organization-and-403-inside), [ADR-049](../02-system-design/design-decisions.md#adr-049--organization-isolation-in-data-access) · Builds on [authentication-and-authorization.md](authentication-and-authorization.md)
+> **Module:** 3.2 `organization` (used by every later module) · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** BR-14, NFR-15, NFR-34 · **Decisions:** [ADR-047](../02-system-design/design-decisions.md#adr-047--who-may-manage-whom-staff-management-authority), [ADR-048](../02-system-design/design-decisions.md#adr-048--branch-access-control-one-service-one-annotation-404-outside-the-organization-and-403-inside), [ADR-049](../02-system-design/design-decisions.md#adr-049--organization-isolation-in-data-access) · Builds on [authentication-and-authorization.md](authentication-and-authorization.md)
 
 BR-14 is the rule most likely to be broken by accident: a T. Nagar employee must never see or change Anna Nagar data, even by editing an ID in a request. This document defines the model, how it is enforced in code and in the database, and how tests prove it.
 
@@ -26,14 +26,14 @@ BR-14 is the rule most likely to be broken by accident: a T. Nagar employee must
 | 2. Permission (3.1) | May this role do this kind of action? | `@RequiresPermission` / `@RequiresBranchPermission` → authority from the role | `403 SHARED_FORBIDDEN` |
 | 3. Scope (3.2) | In **this** organization and **this** branch? | `BranchAccessApi` (database look-up per request) and organization-scoped queries | `404` outside the organization, `403 ORGANIZATION_BRANCH_ACCESS_DENIED` inside |
 
-The organization ID and role always come from the validated token; branch assignments always come from the database (so changes apply on the next request). **No organization or branch ID from the request is trusted without a check.**
+The organization ID and role come from the validated token; **organization status, branch status and branch assignments always come from the database** (current data, never token claims; cached at most for one request), so changes apply on the next request. **No organization or branch ID from the request is trusted without a check.**
 
 ## 2. Who May Access Which Branch
 
 | Role | Branch-scoped endpoints (`/api/v1/branches/{branchId}/…`) |
 |------|--------------------------------------------------------|
 | **SUPER_ADMIN** | **None.** SUPER_ADMIN has no organization, so every branch is "outside the organization" → `404`. Platform support uses `/api/v1/platform/organizations/{organizationId}/…` (read-only branch view, organization and staff management) and, from 3.15, the audit views (OQ-42) |
-| **ORG_ADMIN** | Every branch of **their** organization, active **and** inactive (to review or reactivate) |
+| **ORG_ADMIN** | Every branch of **their** organization: active branches for reads and writes; **inactive branches for reads only** (history, reports) and reactivation |
 | **BRANCH_MANAGER** | Branches they are **assigned** to, **active** only |
 | **BRANCH_STAFF** | Branches they are **assigned** to, **active** only |
 
@@ -47,6 +47,8 @@ Permissions still apply on top: a BRANCH_STAFF assigned to TNG may *view* TNG, b
 | `branchId` belongs to **another organization** | `404` – identical to "does not exist" | Do not reveal which IDs exist in other tenants (ADR-028: "404 for resources of another organization") |
 | Branch of the caller's organization, **not assigned** (branch roles) | `403 ORGANIZATION_BRANCH_ACCESS_DENIED` | Branches of one's own organization are not secret (everyone sees the branch list); a clear "not assigned" message helps staff and support |
 | Branch of the caller's organization, **inactive** (branch roles) | `403 ORGANIZATION_BRANCH_ACCESS_DENIED` | Same reasoning |
+| **Write** to an **inactive** branch (ORG_ADMIN) | `409 ORGANIZATION_BRANCH_INACTIVE` | The request is valid, but the branch's current state conflicts with it; reactivation resolves it (coding-conventions §5.4: 409 = state conflict; 422 = rule broken regardless of state) |
+| Caller's **organization inactive** | `403 ORGANIZATION_INACTIVE` | Checked on every request from current data |
 | Resource inside a branch that belongs to a **different branch** (for example `/branches/1/batches/99` where batch 99 is in branch 2) | `404` | Repositories look up by `id` **and** `branch_id` **and** `organization_id`; anything else is "not found here" |
 | Staff member the caller may not *see* | `404` | Same as other resources |
 | Staff member the caller may see but not *manage* | `403 ORGANIZATION_STAFF_MANAGEMENT_DENIED` | The caller already knows the person exists |
@@ -60,8 +62,11 @@ The check order is fixed: authentication → permission → branch scope. So a c
 ```java
 public interface BranchAccessApi {
 
-    /** Used by @RequiresBranchPermission through the bean name "branchAccess". */
-    boolean check(long branchId);   // throws ResourceNotFoundException (404) or BranchAccessDeniedException (403)
+    /** Reads (@RequiresBranchPermission, bean "branchAccess"): ORG_ADMIN may read inactive branches. */
+    boolean canRead(long branchId);   // 404 / 403 exceptions as in section 3
+
+    /** Writes (@RequiresBranchWritePermission): as canRead, and the branch must be active (409). */
+    boolean canWrite(long branchId);
 
     /** For application services called by other modules (defence in depth). */
     void requireAccess(long branchId);
@@ -71,16 +76,23 @@ public interface BranchAccessApi {
 }
 ```
 
-Implementation (`BranchAccessService`): one query for the branch (`id`, `organization_id`, `is_active`), one for the assignment (`staff_user_id`, `branch_id`), both on indexed keys. ORG_ADMIN skips the assignment query. The service reads the caller from the security context; it never accepts a staff or organization ID as a parameter.
+Implementation (`BranchAccessService`): per request it reads the caller's organization status, the branch (`id`, `organization_id`, `is_active`) and the caller's assignment (`staff_user_id`, `branch_id`), all on indexed keys, **from the database**. A **request-scoped** cache (`@RequestScope` bean) avoids repeating the same queries within one request; nothing is cached across requests, so unassigning a branch, deactivating a branch or the organization takes effect on the very next request. ORG_ADMIN skips the assignment query. The service reads the caller from the security context; it never accepts a staff or organization ID as a parameter.
 
 ### 4.2 `@RequiresBranchPermission`
 
 ```java
-// shared.security – one annotation covers permission AND branch scope
+// shared.security – each annotation covers permission AND branch scope
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@PreAuthorize("hasAuthority('{value}') and @branchAccess.check(#branchId)")
-public @interface RequiresBranchPermission {
+@PreAuthorize("hasAuthority('{value}') and @branchAccess.canRead(#branchId)")
+public @interface RequiresBranchPermission {        // reads
+    String value();
+}
+
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+@PreAuthorize("hasAuthority('{value}') and @branchAccess.canWrite(#branchId)")
+public @interface RequiresBranchWritePermission {   // writes: branch must also be active (409)
     String value();
 }
 
@@ -94,9 +106,9 @@ public PageResponse<InventoryBatchResponse> list(@PathVariable long branchId, �
 
 ### 4.3 Build rules (ArchUnit)
 
-1. **Every controller method with a `branchId` path variable** carries `@RequiresBranchPermission`. A forgotten annotation fails the build.
-2. `@RequiresBranchPermission` counts as the single access annotation of ADR-042 (exactly one of `@PublicEndpoint`, `@AuthenticatedOnly`, `@RequiresPermission`, `@RequiresBranchPermission`).
-3. A method with `@RequiresBranchPermission` **must** have a parameter named `branchId` (otherwise the SpEL `#branchId` would silently be `null`).
+1. **Every controller method with a `branchId` path variable** carries `@RequiresBranchPermission` or `@RequiresBranchWritePermission`. A forgotten annotation fails the build.
+2. **`POST`/`PUT`/`PATCH`/`DELETE` methods with `branchId` use the write variant**, unless also marked `@InactiveBranchAllowed` (only "reactivate branch").
+3. Both count as the single access annotation of ADR-042 (exactly one of `@PublicEndpoint`, `@AuthenticatedOnly`, `@RequiresPermission`, `@RequiresBranchPermission`, `@RequiresBranchWritePermission`). A method with either **must** have a parameter named `branchId` (otherwise the SpEL `#branchId` would silently be `null`).
 4. Repositories of `OrganizationOwned` entities expose no `findById`, `findAll`, `existsById`, `deleteById` (section 5).
 
 Each rule gets a self-test proving it fails on a bad example, as for the 3.1 access rule.
@@ -128,7 +140,9 @@ Role changes and deactivation **revoke all the target's sessions immediately** (
 | Test | What it proves |
 |------|----------------|
 | `StaffManagementPolicyTest` (unit, table-driven) | Every actor × target × requested change combination of section 6, including self, rank, peer ORG_ADMIN, manager outside own branches, last ORG_ADMIN |
-| `BranchAccessServiceTest` / `BranchAccessIT` | Each role × (own branch, other branch same organization, inactive branch, other organization's branch, unknown ID) → allowed / 403 / 404 |
+| `BranchAccessServiceTest` / `BranchAccessIT` | Each role × (own branch, other branch same organization, inactive branch read and write, other organization's branch, unknown ID) → allowed / 403 / 404 / 409 |
+| `CurrentDataAccessIT` | **Unassign → next request 403; reassign → next request 200; deactivate branch → next write 409 and branch roles 403; deactivate organization → next request 403 `ORGANIZATION_INACTIVE`** (same access token throughout, proving nothing comes from token claims) |
+| `LastOrgAdminConcurrencyIT` | Two simultaneous deactivations of the last two active ORG_ADMINs → exactly one succeeds, the other `422 ORGANIZATION_LAST_ORG_ADMIN` |
 | **`BranchScopeContractIT`** | Finds **every** controller method with a `branchId` path variable at run time and calls it as TNG staff with ANN's ID and with another organization's branch ID; expects 403 / 404 and **no data**. New endpoints in later modules are covered automatically |
 | `CrossOrganizationIT` | A second organization with its own branch and staff: every 3.2 endpoint with IDs from organization 2 returns 404 to organization 1's users and vice versa |
 | `StaffManagementIT` | The negative cases end to end: T. Nagar staff calling an Anna Nagar endpoint, branch manager granting ORG_ADMIN, changing own role, deactivating self, cross-organization staff IDs, sessions revoked on deactivate and role change |
@@ -141,7 +155,8 @@ Role changes and deactivation **revoke all the target's sessions immediately** (
 | **ID tampering (horizontal)** | TNG staff changes `branchId` 2 → 1 in the URL | `@RequiresBranchPermission` + `BranchAccessApi`; build rule forces the annotation; contract test covers every endpoint | A resource ID inside a branch must also be scoped by the module's repository (section 9 rule) |
 | **Cross-organization access** | A user of organization 1 tries a branch or staff ID of organization 2 | Organization from the token; scoped repositories; composite FKs; `404` | – |
 | **Privilege escalation (vertical)** | A manager grants ORG_ADMIN, changes own role, or manages a peer manager | `StaffManagementPolicy` (rank, self, branch, ORG_ADMIN-only-by-SUPER_ADMIN); table-driven tests | – |
-| **Stale privileges** | A demoted or deactivated user keeps acting | Sessions revoked immediately; access token ≤ 15 min (OQ-36); branch assignments read per request | Up to 15 minutes with an existing access token after role change or deactivation |
+| **Stale privileges** | A demoted or deactivated user keeps acting | Sessions revoked immediately; access token ≤ 15 min (OQ-36); organization status, branch status and assignments read from the database on every request | Up to 15 minutes with an existing access token after **role change or account deactivation** (role and account status come from the token); branch and organization changes apply immediately |
+| **Race on the last ORG_ADMIN** | Two admins deactivate each other at the same moment | Organization row lock (`SELECT … FOR UPDATE`) around count + change (ADR-047) | – |
 | **Orphaned organization** | The last ORG_ADMIN is deactivated, nobody can manage staff | Last-ORG_ADMIN rule; SUPER_ADMIN can always create a new ORG_ADMIN | – |
 | **Mass assignment** | Client sends `organizationId` or `code` in a body | Request DTOs do not contain those fields (or reject them with `400` where present for SUPER_ADMIN only) | – |
 | **Enumeration of other tenants** | Probing IDs for 403 vs 404 | Other organization's IDs always `404`, same as non-existent | Branch IDs of one's own organization are known to staff (by design) |

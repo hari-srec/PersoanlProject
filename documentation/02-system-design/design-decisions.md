@@ -121,17 +121,17 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-041 | First SUPER_ADMIN bootstrapped from environment variables | Accepted (3.1 design) | NFR-13 | OQ-34 |
 | ADR-042 | Endpoint authorization with @RequiresPermission, deny by default | Accepted (3.1 design) | NFR-15, BR-14 | – |
 | ADR-043 | Audit records the actor's role; explicit actor for authentication events | Accepted (3.1 design) | NFR-29, BR-15 | – |
-| ADR-044 | Organization settings as typed columns in one row per organization | Proposed (3.2 design) | FR-ADM-16 | see ADR |
-| ADR-045 | Branch codes: three capital letters, unique per organization forever, immutable | Proposed (3.2 design) | ADR-010, NFR-24 | see ADR |
-| ADR-046 | Branch opening hours as a weekly schedule in IST | Proposed (3.2 design) | AS-32, AS-11 | see ADR |
-| ADR-047 | Who may manage whom (staff management authority) | Proposed (3.2 design) | FR-ADM-03, FR-BR-38 | see ADR |
-| ADR-048 | Branch access control: one service, one annotation, 404 outside the organization and 403 inside | Proposed (3.2 design) | BR-14, NFR-15 | see ADR |
-| ADR-049 | Organization isolation in data access | Proposed (3.2 design) | NFR-34, NFR-15 | see ADR |
-| ADR-050 | Staff management lives in the organization module; auth publishes StaffAccountApi and two small SPIs | Proposed (3.2 design) | NFR-42 | see ADR |
-| ADR-051 | Server-generated temporary passwords for new staff and admin resets | Proposed (3.2 design) | FR-BR-38 | see ADR |
-| ADR-052 | Development data from a dev-only Java seeder | Proposed (3.2 design) | – | see ADR |
-| ADR-053 | `audit_log` stays without foreign keys | Proposed (3.2 design) | NFR-29, NFR-31 | see ADR |
-| ADR-054 | Coverage thresholds enforced in the build | Proposed (3.2 design) | NFR-41 | see ADR |
+| ADR-044 | Organization settings as typed columns in one row per organization | Accepted (3.2 design) | FR-ADM-16 | see ADR |
+| ADR-045 | Branch codes: three capital letters, unique per organization forever, immutable | Accepted (3.2 design) | ADR-010, NFR-24 | see ADR |
+| ADR-046 | Branch opening hours as a weekly schedule in IST | Accepted (3.2 design) | AS-32, AS-11 | see ADR |
+| ADR-047 | Who may manage whom (staff management authority) | Accepted (3.2 design) | FR-ADM-03, FR-BR-38 | see ADR |
+| ADR-048 | Branch access control: one service, one annotation, 404 outside the organization and 403 inside | Accepted (3.2 design) | BR-14, NFR-15 | see ADR |
+| ADR-049 | Organization isolation in data access | Accepted (3.2 design) | NFR-34, NFR-15 | see ADR |
+| ADR-050 | Staff management lives in the organization module; auth publishes StaffAccountApi and two small SPIs | Accepted (3.2 design) | NFR-42 | see ADR |
+| ADR-051 | Server-generated temporary passwords for new staff and admin resets | Accepted (3.2 design) | FR-BR-38 | see ADR |
+| ADR-052 | Development data from a dev-only Java seeder | Accepted (3.2 design) | – | see ADR |
+| ADR-053 | `audit_log` stays without foreign keys | Accepted (3.2 design) | NFR-29, NFR-31 | see ADR |
+| ADR-054 | Coverage thresholds enforced in the build | Accepted (3.2 design) | NFR-41 | see ADR |
 
 ---
 
@@ -635,7 +635,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - The annotations live in `shared.security`. Permission constants live in each module's root package (ADR-036).
 - **Alternatives considered:** *URL-pattern rules only* (permission matrix spread across one large configuration class; easy to miss new endpoints); *`@PreAuthorize` with raw SpEL everywhere* (typos are only found at runtime); *checks only in services* (endpoint permissions harder to see and to test with `@WebMvcTest`).
 - **Consequences:** ✅ Every endpoint's permission is visible next to its code, enforced by a test, and testable in web-layer tests. ⚠️ Services called by other modules must still check scope; the annotation only protects HTTP entry points.
-- **Amendment (proposed, 3.2 design, 07-Dec-2026):** a fourth access annotation, **`@RequiresBranchPermission("CODE")`**, combines the permission with the branch scope check (ADR-048) for endpoints under `/api/v1/branches/{branchId}/…`. It counts as the single access annotation; an endpoint with a `branchId` path variable must use it.
+- **Amendment (accepted, 3.2 design, 07-Dec-2026):** two more access annotations for endpoints under `/api/v1/branches/{branchId}/…` (ADR-048): **`@RequiresBranchPermission("CODE")`** for reads and **`@RequiresBranchWritePermission("CODE")`** for writes. Each combines the permission with the branch scope check and counts as the single access annotation; an endpoint with a `branchId` path variable must use one of them.
 
 ## ADR-043 – Audit records the actor's role; explicit actor for authentication events
 
@@ -654,7 +654,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-044 – Organization settings as typed columns in one row per organization
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026)
 - **Context:** FR-ADM-16 needs organization settings that later modules read: stock adjustment approval thresholds (AS-54, OQ-13, OQ-23), checkout reservation minutes (AS-13, OQ-10), the no-show refund policy (AS-32, OQ-04) and the online sale cut-off (AS-27). Each needs validation and a default.
 - **Decision:** A table **`organization_setting`** with **one row per organization** (created together with the organization) and **one typed column per setting**, each with a database default and a check constraint. The Java side is a typed `OrganizationSettings` record published by the organization module (`OrganizationSettingsApi.settingsOf(orgId)`). A new setting is a new column added by a migration, together with the code that uses it. Updates use optimistic locking (`version`).
 - **Alternatives considered:** *key-value table (`setting_key`, `setting_value`)*: new settings need no migration, but every value is text, defaults and validation move into code, type errors appear at run time, and the database cannot enforce ranges or "percentage required only for partial refunds"; *JSON column*: same weaknesses plus harder querying; *settings in `application.yml`*: not per organization and not editable by the owner.
@@ -662,7 +662,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-045 – Branch codes: three capital letters, unique per organization forever, immutable
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-37)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-37 resolved)
 - **Context:** The branch code is part of every invoice and credit note number (`ANN/2627/000123`, ADR-010). GST requires those numbers to be unique and continuous per series, and Rule 46 limits them to 16 characters.
 - **Decision:** A branch code is **exactly three capital letters A–Z** (database check, case-sensitive). It is **unique per organization including deactivated branches** and is **never reused**, so a historical invoice number can never be issued again. It is **immutable from creation**: the API has no field to change it; a typo is fixed by deactivating the unused branch and creating a new one. The display **name** can change freely.
 - **Alternatives considered:** *editable until the first invoice exists* (needs a check across modules on every edit, and the rule silently changes meaning once 3.8 exists; OQ-37); *separate invoice prefix field* (FR-ADM-02 mentions one, but two identifiers that must stay consistent invite mistakes, so the code *is* the prefix); *longer codes* (risk the 16-character limit).
@@ -670,7 +670,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-046 – Branch opening hours as a weekly schedule in IST
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-44)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-44 resolved)
 - **Context:** No-show orders are cancelled automatically at branch closing time (AS-32), and pickup must happen before closing (AS-11, AS-38).
 - **Decision:** Table **`branch_opening_hours`** with **exactly seven rows per branch** (ISO day 1 = Monday … 7 = Sunday), created with the branch: `opens_at` and `closes_at` as `TIME` in **Asia/Kolkata local time**, or `is_closed` for a closed day. A day cannot run past midnight (`opens_at < closes_at`). The business day remains the IST calendar day (AS-21), independent of opening hours. Holidays and special opening days are out of scope for the MVP.
 - **Alternatives considered:** *21 columns on `branch`* (rigid, hard to read); *JSON* (no constraints); *UTC times* (wrong twice a year in zones with daylight saving; India has none, but local wall-clock times are what staff enter and see).
@@ -678,7 +678,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-047 – Who may manage whom (staff management authority)
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-38, OQ-39, OQ-40, OQ-47, OQ-48)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-38, OQ-39, OQ-40, OQ-47, OQ-48 resolved)
 - **Context:** FR-ADM-03 lets organization admins create and assign staff; FR-BR-38 lets branch managers manage staff of their own branch with "roles at or below BRANCH_STAFF". Privilege escalation through staff management must be impossible.
 - **Decision:** Roles are ranked by `role.display_order` (SUPER_ADMIN 1 > ORG_ADMIN 2 > BRANCH_MANAGER 3 > BRANCH_STAFF 4). An actor may act on a target staff member only if **all** rules hold:
   1. **Never on yourself** through staff management: no changing your own role, branches, active state, lock or password (use "change own password").
@@ -686,7 +686,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   3. **Organization:** the target belongs to the actor's organization (SUPER_ADMIN: any organization).
   4. **Branch (BRANCH_MANAGER only):** the actor may manage only BRANCH_STAFF whose branch assignments are **all** among the manager's own branches, and may assign or unassign only the manager's own branches (OQ-40).
   5. **ORG_ADMIN accounts** are created and changed only by SUPER_ADMIN (OQ-38).
-  6. **Last organization admin:** the last active ORG_ADMIN of an active organization cannot be deactivated or demoted (OQ-48).
+  6. **Last organization admin:** the last active ORG_ADMIN of an active organization cannot be deactivated or demoted (OQ-48). **Race-safe:** the service first locks the organization row (`SELECT … FROM organization WHERE id = ? FOR UPDATE`), then counts the active ORG_ADMINs and applies the change, all in **one transaction**. Two simultaneous deactivations of the last two admins are serialised on that row lock, so exactly one succeeds (concurrency test). Every operation that can reduce the number of active ORG_ADMINs (deactivate, demote) takes the same lock.
   7. **Role and branches fit together:** ORG_ADMIN has no branch assignments; BRANCH_MANAGER and BRANCH_STAFF have at least one active branch of the same organization; SUPER_ADMIN has no organization.
   Usernames are immutable after creation (OQ-47). Every management action is audited with before/after snapshots.
 - **Alternatives considered:** *permission checks only* (cannot express "only roles below mine" or "only my branches"); *any admin may grant any role* (escalation risk); *managers may manage other managers* (a manager could lock out a peer).
@@ -694,11 +694,16 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-048 – Branch access control: one service, one annotation, 404 outside the organization and 403 inside
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-42)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-42 resolved)
 - **Context:** BR-14 and NFR-15 require every branch-scoped operation to verify organization and branch access on the server; changing `branchId` or `organizationId` in a request must yield 403 or 404, never data.
 - **Decision:**
-  - **`BranchAccessApi`** (organization module root, published) answers "may the current staff user act in branch X?" from the database: the branch's organization must equal the caller's organization; ORG_ADMIN may access every branch of the organization; BRANCH_MANAGER and BRANCH_STAFF only their assigned, **active** branches; SUPER_ADMIN has **no** access to branch-scoped business endpoints (it has no organization; support happens through platform endpoints, OQ-42).
-  - Branch-scoped endpoints live under `/api/v1/branches/{branchId}/…` and carry **`@RequiresBranchPermission("CODE")`**, a meta-annotation expanding to `@PreAuthorize("hasAuthority('CODE') and @branchAccess.check(#branchId)")`. ArchUnit fails the build if a controller method has a `branchId` path variable without it (and it counts as the "exactly one access annotation" of ADR-042).
+  - **`BranchAccessApi`** (organization module root, published) answers "may the current staff user act in branch X?" from **current database data, never from token claims**: the caller's **organization must be active**, the branch's organization must equal the caller's organization, and the caller's **branch assignments are read from `staff_branch_assignment`**. Results may be cached **only for the duration of one request** (request-scoped bean); there is no longer-lived cache, so unassigning a branch, deactivating a branch or deactivating the organization takes effect **on the next request**. ORG_ADMIN may access every branch of the organization; BRANCH_MANAGER and BRANCH_STAFF only their assigned, **active** branches; SUPER_ADMIN has **no** access to branch-scoped business endpoints (it has no organization; support happens through platform endpoints, OQ-42). A request from a caller whose organization has become inactive is rejected with `403 ORGANIZATION_INACTIVE` (login and refresh are blocked as well, ADR-050).
+  - Branch-scoped endpoints live under `/api/v1/branches/{branchId}/…` and carry one of two meta-annotations:
+    - **`@RequiresBranchPermission("CODE")`** for **reads**: `@PreAuthorize("hasAuthority('CODE') and @branchAccess.canRead(#branchId)")`. ORG_ADMIN may read an **inactive** branch (history, reports); branch roles may not (they have no access to inactive branches).
+    - **`@RequiresBranchWritePermission("CODE")`** for **writes**: `@PreAuthorize("hasAuthority('CODE') and @branchAccess.canWrite(#branchId)")`. Same access rules, and additionally the branch must be **active**; a write to an inactive branch is rejected with **`409 ORGANIZATION_BRANCH_INACTIVE`**.
+    ArchUnit fails the build if a controller method has a `branchId` path variable without one of them; `POST`/`PUT`/`PATCH`/`DELETE` methods must use the write variant, except methods also marked **`@InactiveBranchAllowed`** (only "reactivate branch"). Both count as the "exactly one access annotation" of ADR-042.
+  - **Why 409 for writes to an inactive branch:** the request itself is valid; the current *state* of the branch conflicts with it, and the conflict is resolved by changing that state (reactivation). That is the documented meaning of 409 in coding-conventions §5.4; 422 is reserved for requests that break a business rule regardless of state.
+  - **Deactivated branches:** reads of their data stay allowed for ORG_ADMIN; writes are rejected (409); staff assigned only to that branch stay active but have no branch access (the admin staff list flags them with `hasActiveBranch = false`); deactivated branches are hidden from the branch switcher and from `GET /branches` unless `?active=false` or `?active=all` is requested.
   - **Status codes:** a branch that does not exist **or belongs to another organization → 404** (existence is not revealed, consistent with ADR-028); a branch of the caller's own organization that the caller is not assigned to, or that is inactive (for branch roles) → **403 `ORGANIZATION_BRANCH_ACCESS_DENIED`** (branches of one's own organization are not secret: every staff member sees the branch list). Resources *inside* a branch (for example batch 99 under branch 1) are always looked up by `id`, `branch_id` **and** `organization_id`; a mismatch is **404**.
   - Application services repeat the check (`BranchAccessApi.requireAccess(branchId)`) when they are called by other modules, so the rule does not depend on the HTTP layer alone.
 - **Alternatives considered:** *always 404* (hides nothing new inside the organization and makes legitimate "not assigned" errors confusing for staff); *always 403* (reveals which branch IDs exist in other organizations); *branch list in the JWT* (stale until the next token; assignments change in 3.2 and must apply immediately).
@@ -706,7 +711,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-049 – Organization isolation in data access
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026)
 - **Context:** NFR-34 makes every business table carry `organization_id`; NFR-15 forbids cross-organization access. A forgotten `WHERE organization_id = ?` is the classic multi-tenant bug.
 - **Decision:**
   - The caller's organization always comes from the token (`AuthenticatedStaff.organizationId`), never from request input. SUPER_ADMIN acts on an organization only through `/api/v1/platform/organizations/{organizationId}/…` endpoints (or an explicit `organizationId` field where documented, for example creating staff).
@@ -717,7 +722,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-050 – Staff management lives in the organization module; auth publishes StaffAccountApi and two small SPIs
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; builds on ADR-035)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; builds on ADR-035 resolved)
 - **Context:** Staff accounts belong to auth (ADR-035), branches and assignments to organization. The management rules (ADR-047) need both. Spring Modulith forbids dependency cycles.
 - **Decision:**
   - The **organization** module owns `/api/v1/staff/…`, `StaffManagementService`, `StaffManagementPolicy` and `staff_branch_assignment`. It calls auth's published **`StaffAccountApi`** for account changes (create with temporary password, update profile, change role, deactivate/reactivate, unlock, reset password, list/revoke sessions). Auth revokes sessions itself on deactivation and role change (rule from 3.1).
@@ -728,15 +733,15 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-051 – Server-generated temporary passwords for new staff and admin resets
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-41)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-41 resolved)
 - **Context:** New staff need a first password; admins must be able to reset a forgotten password (FR-BR-38, TD-17). Staff passwords are never sent by email (no email for staff in the MVP).
-- **Decision:** The server generates a **temporary password** of four random words from a bundled word list plus two digits (for example `cardamom-rusk-tray-dawn-42`, about 50+ bits of entropy, easy to read out at the counter), checked against the password policy. It is returned **once** in the response, shown once in the UI, never stored except as a BCrypt hash, never logged or audited. The account gets `is_password_change_required = true` and `temporary_password_expires_at = now + 72 h` (OQ-41); a login with an expired temporary password fails with the generic login error and is audited as `LOGIN_FAILED` with reason `TEMPORARY_PASSWORD_EXPIRED`. A reset also unlocks the account and revokes all its sessions.
+- **Decision:** The server generates a **temporary password** with **`SecureRandom`**: **four words** drawn independently from the **EFF Large Wordlist** (7,776 words of 3–9 lower-case letters; Electronic Frontier Foundation, CC BY 3.0 US, bundled as `auth/eff-large-wordlist.txt` with a notice) joined by hyphens, plus a hyphen and **two random digits**, for example `crumpet-lagoon-velvet-orbit-42`. **Entropy:** log2(7776⁴ × 100) = 4 × 12.92 + 6.64 ≈ **58.3 bits** (above the required ~50). **Length:** 17–41 ASCII characters, so always within 12–64 characters and 72 bytes. Every generated password is checked against the **full password policy** for that account (common list, username, blocked words incl. branch names, repetition, sequences, length and bytes); a rare failure is simply regenerated (at most 10 attempts, then an error), which lowers the entropy negligibly. A test generates 1,000 passwords and asserts all pass the policy. It is returned **once** in the response, shown once in the UI, never stored except as a BCrypt hash, never logged or audited. The account gets `is_password_change_required = true` and `temporary_password_expires_at = now + 72 h` (OQ-41); a login with an expired temporary password fails with the generic login error and is audited as `LOGIN_FAILED` with reason `TEMPORARY_PASSWORD_EXPIRED`. A reset also unlocks the account and revokes all its sessions.
 - **Alternatives considered:** *admin types the temporary password* (weak, reused passwords; the admin knows it); *reset link by email* (no staff email channel in the MVP); *no expiry* (forgotten temporary passwords stay valid indefinitely).
 - **Consequences:** ✅ Strong first passwords, one-time display, forced change. ⚠️ The admin must pass the password on verbally or in person; the UI warns that it is shown only once.
 
 ## ADR-052 – Development data from a dev-only Java seeder
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; see OQ-45; amends coding-conventions §4.6)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; OQ-45; amends coding-conventions §4.6 resolved)
 - **Context:** The owner needs one organization, the three branches and one user per role in development to try the access rules. Production must never contain this data. Coding-conventions §4.6 planned a Flyway location `db/devdata`.
 - **Decision:** A **`DevDataSeeder`** (`@Profile("dev")` `ApplicationRunner` in the organization module's `infrastructure.devdata` package) creates the data **through the application services**, so domain rules, password hashing and audit all apply. It is idempotent (does nothing if the organization `Chennai Delights Bakery` exists). Dev users get the documented dev password and no forced change. A test proves the seeder bean does not exist outside the `dev` profile.
 - **Alternatives considered:** *Flyway `db/devdata` SQL* (needs pre-computed BCrypt hashes in the repository, bypasses domain rules, and dev-only migration versions make a database unusable with other profiles); *manual setup in the UI* (slow, not repeatable).
@@ -744,7 +749,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-053 – `audit_log` stays without foreign keys
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; closes TD-04; see OQ-50)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; closes TD-04; OQ-50 resolved)
 - **Context:** TD-04 planned foreign keys from `audit_log.organization_id` and `branch_id`. Audit history must outlive any change elsewhere and is kept 8 years (NFR-31).
 - **Decision:** **No foreign keys on `audit_log`.** Organizations and branches are never hard-deleted (they are deactivated), so the IDs remain valid anyway. The audit framework is called only from application services that have just loaded those entities, and ArchUnit/integration tests cover the scope values.
 - **Alternatives considered:** *foreign keys* (protect against typos in IDs, but every audit insert would take a shared lock on the parent branch row, a hot row during billing (ADR-010 sequences), and any future archiving or data-retention deletion of parents would be blocked by history rows).
@@ -752,7 +757,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 
 ## ADR-054 – Coverage thresholds enforced in the build
 
-- **Status:** Proposed (3.2 design, 07-Dec-2026; closes TD-07; see OQ-51)
+- **Status:** Accepted (3.2 design, accepted 07-Dec-2026; closes TD-07; OQ-51 resolved)
 - **Context:** NFR-41 requires at least 70 % service-layer line coverage (90 % for allocation, billing, refunds and discounts). TD-07 noted that JaCoCo reported unit tests only. At the end of 3.1 combined coverage was about 92 % lines and 82 % branches (application layer about 99 %).
 - **Decision:** Merge unit and integration coverage (`jacoco:merge`) and run `jacoco:check` in `verify`: **whole backend ≥ 80 % lines and ≥ 70 % branches; `..application..` packages ≥ 85 % lines**; generated MapStruct classes and `package-info` excluded. The 90 % rules for critical modules are added in those modules (3.5, 3.8, 3.12).
 - **Alternatives considered:** *exactly the NFR (70 %)* (below today's level, so it would allow coverage to fall a long way unnoticed); *per-class minimums* (noisy for small classes).

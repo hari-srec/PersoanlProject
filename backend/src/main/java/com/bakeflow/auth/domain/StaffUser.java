@@ -52,6 +52,9 @@ public class StaffUser extends BaseEntity {
     @Column(name = "is_password_change_required", nullable = false)
     private boolean passwordChangeRequired;
 
+    @Column(name = "temporary_password_expires_at")
+    private @Nullable Instant temporaryPasswordExpiresAt;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
@@ -149,6 +152,7 @@ public class StaffUser extends BaseEntity {
         this.passwordHash = Objects.requireNonNull(newPasswordHash, "newPasswordHash");
         this.passwordChangedAt = now;
         this.passwordChangeRequired = false;
+        this.temporaryPasswordExpiresAt = null;
     }
 
     /** True while {@code now} is before {@code lockedUntil}. */
@@ -186,6 +190,11 @@ public class StaffUser extends BaseEntity {
 
     public boolean isPasswordChangeRequired() {
         return passwordChangeRequired;
+    }
+
+    /** Set while a temporary password issued by an administrator is unused (ADR-051, 3.2 slice 4); else null. */
+    public @Nullable Instant getTemporaryPasswordExpiresAt() {
+        return temporaryPasswordExpiresAt;
     }
 
     public boolean isActive() {

@@ -247,7 +247,7 @@ Character set `utf8mb4`, collation `utf8mb4_0900_ai_ci`, engine InnoDB for every
 | One change per file | Create one table (with its constraints and indexes) or one alteration per migration |
 | Never edit an applied migration | Fix forward with a new migration |
 | Reference data | In migrations (for example system wastage reasons): `V…__wastage_seed_system_reasons.sql` |
-| Development sample data | Separate location `db/devdata`, enabled only in the `dev` profile; never in production |
+| Development sample data | **Not in Flyway.** A dev-only Java seeder (`@Profile("dev")` `ApplicationRunner`, organization module `infrastructure.devdata`) creates it through the application services, idempotently (ADR-052, OQ-45, amended 07-Dec-2026). Never active outside `dev`; a test proves the bean is absent in other profiles |
 | Test-only tables | `src/test/resources/db/testmigration`, added to `spring.flyway.locations` only in `application-test.yml` (for example `test_widget`, used to test `BaseEntity`) |
 | SQL style | Keywords UPPER CASE, identifiers lower case, one column per line, explicit constraint names |
 

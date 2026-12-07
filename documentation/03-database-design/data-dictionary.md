@@ -338,7 +338,7 @@ Added by a new migration (applied migrations are never edited). The actor key ga
 
 ## 5. Module: organization (3.2 – designed, not yet implemented)
 
-> **Status:** DESIGN, pending owner review (07-Dec-2026). Decisions: [ADR-044](../02-system-design/design-decisions.md#adr-044--organization-settings-as-typed-columns-in-one-row-per-organization) – [ADR-053](../02-system-design/design-decisions.md#adr-053--audit_log-stays-without-foreign-keys). Access model: [branch-access-control.md](../06-security/branch-access-control.md).
+> **Status:** Accepted 07-Dec-2026; implementation in progress. Decisions: [ADR-044](../02-system-design/design-decisions.md#adr-044--organization-settings-as-typed-columns-in-one-row-per-organization) – [ADR-053](../02-system-design/design-decisions.md#adr-053--audit_log-stays-without-foreign-keys). Access model: [branch-access-control.md](../06-security/branch-access-control.md).
 
 ### 5.1 ER diagram
 
@@ -461,7 +461,7 @@ Exactly one row per organization, created with it (ADR-044). Read by later modul
 | `ck_organization_setting_value_threshold` | `adjustment_approval_value_threshold BETWEEN 0 AND 1000000` |
 | `ck_organization_setting_reservation_minutes` | `checkout_reservation_minutes BETWEEN 5 AND 60` |
 | `ck_organization_setting_online_cutoff` | `online_sale_cutoff_minutes BETWEEN 0 AND 1440` |
-| `ck_organization_setting_no_show_policy` | `no_show_refund_policy IN ('FULL_REFUND','PARTIAL_REFUND','NO_REFUND')` |
+| `ck_organization_setting_no_show_policy` | `REGEXP_LIKE(no_show_refund_policy, '^(FULL_REFUND\|PARTIAL_REFUND\|NO_REFUND)$', 'c')` (case-sensitive; `IN (…)` would accept `full_refund` under the default collation) |
 | `ck_organization_setting_no_show_percent` | `(no_show_refund_policy = 'PARTIAL_REFUND') = (no_show_refund_percent IS NOT NULL) AND (no_show_refund_percent IS NULL OR no_show_refund_percent > 0 AND no_show_refund_percent < 100)` |
 
 ### branch

@@ -1,6 +1,6 @@
 # BakeFlow – Organization API
 
-> **Module:** 3.2 `organization` · **Status:** DESIGN, pending owner review (07-Dec-2026) · **Requirements:** FR-ADM-01, FR-ADM-16, AS-02 – AS-04, NFR-34 · **Decisions:** ADR-044, ADR-049, ADR-050 · **Error format:** [error-response-format.md](error-response-format.md) · **Permissions:** [permission-matrix.md](../06-security/permission-matrix.md)
+> **Module:** 3.2 `organization` · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-01, FR-ADM-16, AS-02 – AS-04, NFR-34 · **Decisions:** ADR-044, ADR-049, ADR-050 · **Error format:** [error-response-format.md](error-response-format.md) · **Permissions:** [permission-matrix.md](../06-security/permission-matrix.md)
 
 ## Table of Contents
 
@@ -49,7 +49,7 @@ Staff of an organization, including its first ORG_ADMIN, are created through the
   "id": 1,
   "legalName": "Chennai Delights Foods Private Limited",
   "displayName": "Chennai Delights Bakery",
-  "gstin": "33AABCC1234D1Z5",
+  "gstin": "33AABCC1234D1ZI",
   "stateCode": "33",
   "stateName": "Tamil Nadu",
   "address": { "line1": "12, 2nd Avenue", "line2": "Anna Nagar", "city": "Chennai", "pincode": "600040" },
@@ -87,7 +87,7 @@ Staff of an organization, including its first ORG_ADMIN, are created through the
 {
   "legalName": "Chennai Delights Foods Private Limited",
   "displayName": "Chennai Delights Bakery",
-  "gstin": "33AABCC1234D1Z5",
+  "gstin": "33AABCC1234D1ZI",
   "address": { "line1": "12, 2nd Avenue", "line2": "Anna Nagar", "city": "Chennai", "pincode": "600040" },
   "phone": "+914423456789",
   "email": "accounts@chennaidelights.in"
@@ -122,7 +122,7 @@ Staff of an organization, including its first ORG_ADMIN, are created through the
 
 ### POST /platform/organizations/{organizationId}/deactivate · /reactivate
 
-Body `{ "version": 3 }`. Deactivation sets `is_active = false`, revokes every active session of the organization's staff (reason `ADMIN_REVOKED`), and from then on login and refresh fail with the generic errors (`StaffLoginEligibility`, ADR-050). Returns `200 OrganizationResponse`. Deactivating an already inactive organization, or reactivating an active one: `409` (`ORGANIZATION_INACTIVE` / `SHARED_CONFLICT`).
+Body `{ "version": 3 }`. Deactivation sets `is_active = false`, revokes every active session of the organization's staff (reason `ADMIN_REVOKED`), and from then on login and refresh fail with the generic errors (`StaffLoginEligibility`, ADR-050). Returns `200 OrganizationResponse`. Deactivating an already inactive organization, or reactivating an active one: `409 SHARED_CONFLICT`.
 
 ### GET /platform/organizations/{organizationId}/branches
 
@@ -197,11 +197,11 @@ Module error codes (`OrganizationErrorCode`), shared by the organization, branch
 | `code` | Status | `detail` (example) |
 |--------|--------|--------------------|
 | `ORGANIZATION_GSTIN_TAKEN` | 409 | `This GSTIN is already registered for another organization.` |
-| `ORGANIZATION_INACTIVE` | 409 | `This organization is inactive.` |
+| `ORGANIZATION_INACTIVE` | 403 | `Your organization is inactive. Contact the platform administrator.` (every request of its staff, and actions inside an inactive organization) |
 | `ORGANIZATION_BRANCH_CODE_TAKEN` | 409 | `Branch code ANN is already used in this organization (codes are never reused).` |
 | `ORGANIZATION_BRANCH_NAME_TAKEN` | 409 | `A branch named Anna Nagar already exists.` |
 | `ORGANIZATION_BRANCH_ACCESS_DENIED` | 403 | `You are not assigned to this branch.` |
-| `ORGANIZATION_BRANCH_INACTIVE` | 409 | `This branch is inactive.` |
+| `ORGANIZATION_BRANCH_INACTIVE` | 409 | `This branch is inactive; changes are not possible until it is reactivated.` (writes to a deactivated branch; reads stay allowed for ORG_ADMIN) |
 | `ORGANIZATION_STAFF_USERNAME_TAKEN` | 409 | `This username is already taken.` |
 | `ORGANIZATION_STAFF_MANAGEMENT_DENIED` | 403 | `You are not allowed to manage this staff member or assign this role or branch.` |
 | `ORGANIZATION_SELF_MANAGEMENT_DENIED` | 422 | `You cannot change your own role, branches, status, lock or password here.` |
