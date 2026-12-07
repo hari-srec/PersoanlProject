@@ -155,6 +155,7 @@ Methods: verbs in camelCase (`allocateStock`, `issueInvoice`). Booleans: `isX`, 
 | Logging | SLF4J with placeholders (`log.info("Bill {} issued", id)`); no personal data, tokens or passwords in logs (NFR-45) |
 | Configuration | Typed `@ConfigurationProperties` records; secrets only from environment variables |
 | Formatting | Enforced by the **Spotless** Maven plugin 3.12.0 with **Palantir Java Format** 2.103.0 (4-space indent, 120 columns), unused imports removed and imports ordered; checked in `./mvnw verify`, fixed with `./mvnw spotless:apply` |
+| MapStruct | Every mapper is `@Mapper(config = BakeFlowMapperConfig.class)` (`shared.mapping`): Spring component model, unmapped target properties are compile errors. Checked by ArchitectureTest |
 | Audit | Important business changes call `AuditRecorder.record(...)` **inside the same `@Transactional` method** as the change. **Audit snapshots must never contain passwords, password hashes, tokens, OTPs, or full card/UPI payment details. Snapshot only the fields needed to explain the change.** See [audit-framework.md](../02-system-design/audit-framework.md) |
 | Time source | Inject `java.time.Clock` (a UTC `Clock` bean exists in `shared.config`); never call `Instant.now()` without it in business code |
 | Comments | Explain *why*, not *what*. Public module interfaces (`XApi`) have Javadoc |

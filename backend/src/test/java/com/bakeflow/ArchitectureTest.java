@@ -70,4 +70,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule everyEndpointDeclaresExactlyOneAccessRule =
             ArchitectureRules.EVERY_ENDPOINT_DECLARES_EXACTLY_ONE_ACCESS_RULE;
+
+    @ArchTest
+    static final ArchRule mappersUseSharedConfig = ArchitectureRules.MAPPERS_USE_SHARED_CONFIG;
 }

@@ -1,5 +1,6 @@
 package com.bakeflow.auth.infrastructure.security;
 
+import com.bakeflow.auth.domain.LockoutPolicy;
 import com.bakeflow.auth.domain.PasswordPolicy;
 import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -26,6 +27,12 @@ public class AuthSecurityBeans {
         String defaultId = "bcrypt";
         Map<String, PasswordEncoder> encoders = Map.of(defaultId, new BCryptPasswordEncoder(BCRYPT_STRENGTH));
         return new DelegatingPasswordEncoder(defaultId, encoders);
+    }
+
+    @Bean
+    LockoutPolicy lockoutPolicy(AuthProperties properties) {
+        AuthProperties.Lockout lockout = properties.lockout();
+        return new LockoutPolicy(lockout.maxFailures(), lockout.window(), lockout.duration());
     }
 
     @Bean

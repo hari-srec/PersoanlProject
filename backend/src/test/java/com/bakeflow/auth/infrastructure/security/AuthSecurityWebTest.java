@@ -33,6 +33,9 @@ class AuthSecurityWebTest {
     @Autowired
     AccessTokenIssuer issuer;
 
+    @Autowired
+    org.springframework.security.oauth2.jwt.JwtEncoder encoder;
+
     private String managerToken() {
         return issuer.issue(12, 1L, "BRANCH_MANAGER", 345, false).token();
     }
@@ -146,6 +149,67 @@ class AuthSecurityWebTest {
     @Test
     void garbageTokenIsRejected() throws Exception {
         getWith("/api/v1/test-probe/whoami", "not-a-jwt").andExpect(status().isUnauthorized());
+    }
+
+    // ---------- every 401 is generic ----------
+
+    @Test
+    void expiredWrongTypeAndInvalidTokensAllGetTheSameGeneric401() throws Exception {
+        java.time.Instant longAgo = WebLayerTestConfig.FIXED_NOW.minus(java.time.Duration.ofHours(1));
+        String expired = new AccessTokenIssuer(
+                        encoder,
+                        WebLayerTestConfig.testAuthProperties(WebLayerTestConfig.TEST_SECRET),
+                        java.time.Clock.fixed(longAgo, java.time.ZoneOffset.UTC))
+                .issue(12, 1L, "BRANCH_MANAGER", 1, false)
+                .token();
+        String wrongType = forgeWithType("JWT");
+        String[] tokens = {expired, wrongType, "not-a-jwt", staffToken() + "x"};
+
+        String expectedBody = null;
+        for (String token : tokens) {
+            String body = getWith("/api/v1/test-probe/whoami", token)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                    .andExpect(jsonPath("$.code").value("SHARED_UNAUTHORIZED"))
+                    .andExpect(jsonPath("$.detail").value("Authentication is required."))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString()
+                    .replaceAll("\"traceId\":\"[^\"]*\"", "");
+            org.assertj.core.api.Assertions.assertThat(body.toLowerCase(java.util.Locale.ROOT))
+                    .doesNotContain("expire")
+                    .doesNotContain("jwt")
+                    .doesNotContain("claim")
+                    .doesNotContain("\"typ\"")
+                    .doesNotContain("at+jwt")
+                    .doesNotContain("signature")
+                    .doesNotContain("exp\"");
+            if (expectedBody == null) {
+                expectedBody = body;
+            }
+            org.assertj.core.api.Assertions.assertThat(body).isEqualTo(expectedBody);
+        }
+    }
+
+    private String forgeWithType(String type) throws Exception {
+        com.nimbusds.jwt.JWTClaimsSet claims = new com.nimbusds.jwt.JWTClaimsSet.Builder()
+                .issuer("bakeflow")
+                .audience("bakeflow-api")
+                .subject("12")
+                .issueTime(java.util.Date.from(WebLayerTestConfig.FIXED_NOW))
+                .expirationTime(java.util.Date.from(WebLayerTestConfig.FIXED_NOW.plusSeconds(600)))
+                .claim("pt", "STAFF")
+                .claim("role", "BRANCH_MANAGER")
+                .claim("sid", 1L)
+                .build();
+        com.nimbusds.jwt.SignedJWT jwt = new com.nimbusds.jwt.SignedJWT(
+                new com.nimbusds.jose.JWSHeader.Builder(com.nimbusds.jose.JWSAlgorithm.HS256)
+                        .type(new com.nimbusds.jose.JOSEObjectType(type))
+                        .build(),
+                claims);
+        jwt.sign(new com.nimbusds.jose.crypto.MACSigner(
+                java.util.Base64.getDecoder().decode(WebLayerTestConfig.TEST_SECRET)));
+        return jwt.serialize();
     }
 
     // ---------- statelessness and headers ----------

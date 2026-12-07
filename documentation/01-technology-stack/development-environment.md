@@ -179,6 +179,8 @@ Shared settings live in `.vscode/settings.json`. Personal preferences, for examp
 
 Java formatting is **not** done by VS Code; run `./mvnw spotless:apply` before committing (CI fails on unformatted Java).
 
+**`"java.autobuild.enabled": false` (in the shared `.vscode/settings.json`, decided in 3.1 slice 5).** The Java extension compiles with the Eclipse compiler into the same `backend/target/classes` folder that Maven uses. While a Maven build was running, it overwrote the MapStruct-generated mapper with a broken class (no `implements` clause), and the integration tests failed. With automatic building off, the editor still shows errors for open files, but only Maven writes to `target/`. Run *Java: Build Workspace* manually if you ever need the editor's own build. Restart VS Code after changing this setting.
+
 ### 3.2 IntelliJ IDEA (alternative)
 
 ```bash
@@ -263,7 +265,7 @@ Then either stop the other program (`brew services stop mysql`, `docker stop <na
 | Backend fails at start-up: `Communications link failure` | MySQL is not running or not yet healthy | `docker compose ps`; `docker compose logs mysql`. First start takes 20–40 s |
 | Backend fails: `Schema validation: missing table [...]` | An entity has no Flyway migration (Hibernate runs with `ddl-auto=validate`), **or** a starter that expects its own table was added (for example `spring-modulith-starter-jpa` expects `event_publication`) | Add the migration; do not switch `ddl-auto` |
 | `./mvnw verify` fails at `spotless:check` | Java code not formatted | `./mvnw spotless:apply` |
-| Strange `ClassNotFoundException` for a test class after switching branches or changing `pom.xml` | Stale `target/` output | `./mvnw clean verify` |
+| Strange `ClassNotFoundException`, `Unresolved compilation problem`, or a generated (MapStruct) bean missing at start-up | Stale `target/` output, or VS Code's Java extension writing into `target/classes` during a build | Always `./mvnw -B clean verify`; keep `java.autobuild.enabled` set to `false` (section 3.1) and restart VS Code after changing it |
 | `java -version` shows the wrong version | Another JDK on `PATH` or `JAVA_HOME` | Set `JAVA_HOME` as in section 2.4 |
 | VS Code Java errors after changing JDK or `pom.xml` | Language server cache | Cmd+Shift+P → "Java: Clean Java Language Server Workspace" |
 | Maven shows `401` warnings for Flyway metadata (`flyway-…-private`) | Maven checks a private Redgate repository listed in Flyway's POM | Harmless; the build continues (TD-08) |

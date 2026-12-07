@@ -223,7 +223,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiJ9…
 | Status | Code | When |
 |--------|------|------|
 | `200` | – | `StaffProfileResponse` |
-| `401` | `SHARED_UNAUTHORIZED` | Missing, expired or invalid access token (response header `WWW-Authenticate: Bearer`) |
+| `401` | `SHARED_UNAUTHORIZED` | Missing, expired, invalid or wrong-type access token. Always the same body (`detail`: `Authentication is required.`) and `WWW-Authenticate: Bearer` without `error_description`; the reason is logged at DEBUG only |
 
 Allowed while a password change is required.
 
@@ -259,6 +259,8 @@ Content-Type: application/json
 | `422` | `AUTH_CURRENT_PASSWORD_INCORRECT` | `currentPassword` is wrong, **or the account is locked**; wrong attempts **count towards lockout** (ADR-040). Reaching the limit here also **revokes all the user's sessions** | `detail`: `The current password is incorrect, or the account is temporarily locked.` The frontend then refreshes; if that fails, it shows the login page |
 
 Policy messages (field `newPassword`, code `AUTH_PASSWORD_POLICY_VIOLATION`): `must be at least 12 characters`, `must be at most 64 characters`, `must be at most 72 bytes in UTF-8 (Tamil letters and emoji take 3–4 bytes each)`, `is too common; choose a longer, less predictable passphrase`, `must not contain your username`, `is mostly an easy-to-guess word (such as the bakery's or a branch's name) with digits or symbols; use a passphrase of several words instead`, `must not be one character repeated`, `must not be a simple sequence such as 123456…, abcdef… or qwerty…`, `must be different from your current password`.
+
+**Wrong current password:** audited as `PASSWORD_CHANGE_FAILED` (actor = the signed-in user, after-snapshot `{ "reason": "WRONG_CURRENT_PASSWORD", "failedLoginCount": n }`); the 5th failure also records `ACCOUNT_LOCKED` with `sessionsRevoked`.
 
 **Side effects:** new `password_hash` and `password_changed_at`; `is_password_change_required = false`; every active session revoked with `PASSWORD_CHANGED`; a new session is created. Audit `PASSWORD_CHANGED` (actor `STAFF:<id>`, entity `STAFF_USER/<id>`; snapshots `{ "passwordChangeRequired": true }` → `{ "passwordChangeRequired": false, "sessionsRevoked": 2 }`), never a password or hash.
 

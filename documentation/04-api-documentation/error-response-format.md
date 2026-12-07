@@ -113,7 +113,7 @@ Defined in `com.bakeflow.shared.error.SharedErrorCode`. Module-specific codes ar
 | Missing required query parameter | 400 `SHARED_VALIDATION_FAILED`, `errors: [{field, "is required"}]` | Same |
 | Parameter of the wrong type (`/products/abc`) | 400 `SHARED_VALIDATION_FAILED`, `errors: [{field, "has an invalid value"}]` | Same |
 | Body missing or invalid JSON | 400 `SHARED_MALFORMED_REQUEST` | `The request body is missing or is not valid JSON.` |
-| No credentials (Spring Security entry point) | 401 `SHARED_UNAUTHORIZED` | `Authentication is required to access this resource.` |
+| No, invalid, expired or wrong-type token (Spring Security entry point) | 401 `SHARED_UNAUTHORIZED` + `WWW-Authenticate: Bearer` (no `error_description`) | `Authentication is required.` – always the same; the reason is logged at DEBUG only |
 | Access denied (Spring Security) | 403 `SHARED_FORBIDDEN` | `You do not have permission to access this resource.` |
 | Unknown path | 404 `SHARED_RESOURCE_NOT_FOUND` | `No endpoint exists at this path.` |
 | Wrong method | 405 `SHARED_METHOD_NOT_ALLOWED` + `Allow` header | `Method DELETE is not supported for this endpoint.` |

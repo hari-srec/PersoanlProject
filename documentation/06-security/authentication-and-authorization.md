@@ -243,7 +243,7 @@ public StockAdjustmentResponse approve(@PathVariable long branchId, @PathVariabl
 | JPA auditing | `created_by`/`updated_by` use the same provider |
 | `audit_log.actor_role` | New column filled from `CurrentActor.role` (TD-12) |
 | Explicit actor | `AuditEntryRequest.withActor(...)` for login events: `STAFF:<id>` on success, `ANONYMOUS` on failure |
-| Audited actions (3.1) | `LOGIN_SUCCEEDED`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGOUT`, `PASSWORD_CHANGED`, `REFRESH_TOKEN_REUSE_DETECTED`, `STAFF_USER_BOOTSTRAPPED` |
+| Audited actions (3.1) | `LOGIN_SUCCEEDED`, `LOGIN_FAILED` (reason `UNKNOWN_USERNAME` / `WRONG_PASSWORD` / `ACCOUNT_LOCKED` / `ACCOUNT_INACTIVE`), `ACCOUNT_LOCKED`, `LOGOUT`, `PASSWORD_CHANGED`, `PASSWORD_CHANGE_FAILED`, `REFRESH_TOKEN_REUSE_DETECTED`, `STAFF_USER_BOOTSTRAPPED` |
 | Snapshots | Only counters, flags, IDs and times, for example `{ "failedLoginCount": 3 }`. **Never** passwords, hashes, tokens, token hashes, cookies or typed usernames of unknown accounts |
 | MDC | `staffId` and `sessionId` added after authentication (NFR-45), next to `correlationId` |
 | Logs | Never log `Authorization` or `Cookie` headers, tokens, passwords or request bodies of auth endpoints |

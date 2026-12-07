@@ -2,6 +2,7 @@ package com.bakeflow.support;
 
 import com.bakeflow.auth.AuthPermissions;
 import com.bakeflow.auth.infrastructure.security.AccessTokenIssuer;
+import com.bakeflow.auth.infrastructure.security.AllowedOriginVerifier;
 import com.bakeflow.auth.infrastructure.security.AuthProperties;
 import com.bakeflow.auth.infrastructure.security.JwtConfig;
 import com.bakeflow.auth.infrastructure.security.RolePermissionCache;
@@ -31,6 +32,7 @@ import org.springframework.context.annotation.Import;
     SecurityConfig.class,
     JwtConfig.class,
     AccessTokenIssuer.class,
+    AllowedOriginVerifier.class,
     StaffJwtAuthenticationConverter.class,
     SecurityContextActorProvider.class,
     ProblemDetailsSecurityHandler.class,

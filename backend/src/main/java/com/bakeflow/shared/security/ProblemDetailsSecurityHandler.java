@@ -6,6 +6,8 @@ import com.bakeflow.shared.error.SharedErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -23,6 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
+    /** The one message for every 401, whatever the reason (missing, invalid, expired or wrong-type token). */
+    public static final String UNAUTHORIZED_DETAIL = "Authentication is required.";
+
+    private static final Logger log = LoggerFactory.getLogger(ProblemDetailsSecurityHandler.class);
+
     private final JsonMapper jsonMapper;
 
     public ProblemDetailsSecurityHandler(JsonMapper jsonMapper) {
@@ -33,10 +40,15 @@ public class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, 
     public void commence(
             HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException {
-        // RFC 6750: tell bearer-token clients how to authenticate. No error details are given.
+        // Token problems (expired, bad signature, wrong type, unknown claim …) are logged at DEBUG only. The client
+        // gets the same generic answer every time, and the RFC 6750 challenge carries no error_description.
+        log.debug(
+                "Authentication failed on {} {}: {}",
+                request.getMethod(),
+                request.getRequestURI(),
+                authException.getMessage());
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        writeProblem(
-                request, response, SharedErrorCode.UNAUTHORIZED, "Authentication is required to access this resource.");
+        writeProblem(request, response, SharedErrorCode.UNAUTHORIZED, UNAUTHORIZED_DETAIL);
     }
 
     @Override

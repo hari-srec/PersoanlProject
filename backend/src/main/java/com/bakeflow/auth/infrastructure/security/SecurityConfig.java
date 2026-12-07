@@ -9,6 +9,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -30,7 +32,8 @@ public class SecurityConfig {
     SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http,
             ProblemDetailsSecurityHandler problemHandler,
-            StaffJwtAuthenticationConverter tokenConverter)
+            StaffJwtAuthenticationConverter tokenConverter,
+            AllowedOriginVerifier originVerifier)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -53,14 +56,27 @@ public class SecurityConfig {
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(tokenConverter))
+                .oauth2ResourceServer(oauth -> oauth.bearerTokenResolver(bearerTokenResolver())
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(tokenConverter))
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
                 .exceptionHandling(
                         ex -> ex.authenticationEntryPoint(problemHandler).accessDeniedHandler(problemHandler))
+                .addFilterBefore(
+                        new AuthOriginFilter(originVerifier, problemHandler), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new StaffMdcFilter(), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeRequiredFilter(problemHandler), StaffMdcFilter.class)
                 .build();
+    }
+
+    /**
+     * Ignores the {@code Authorization} header on login, refresh and logout: these are public, and an expired access
+     * token sent along (for example by the SPA's interceptor) must not turn a refresh into a 401.
+     */
+    static BearerTokenResolver bearerTokenResolver() {
+        DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
+        return request ->
+                AuthOriginFilter.PROTECTED_PATHS.contains(request.getRequestURI()) ? null : standard.resolve(request);
     }
 
     /** Lets {@code @RequiresPermission("X")} expand to {@code @PreAuthorize("hasAuthority('X')")}. */
