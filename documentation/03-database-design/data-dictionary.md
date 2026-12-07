@@ -27,12 +27,12 @@
 | Table | Module | Kind | Created by | Requirements |
 |-------|--------|------|------------|--------------|
 | [`audit_log`](#audit_log) | audit | Append-only | `V202612061600__audit_create_audit_log.sql` | BR-15, NFR-29, NFR-30 |
-| [`role`](#role) | auth | Reference | `V2026120710xx` (3.1) | AS-22 |
-| [`permission`](#permission) | auth | Reference | `V2026120710xx` (3.1) | AS-22, NFR-15 |
-| [`role_permission`](#role_permission) | auth | Reference | `V2026120710xx` (3.1) | AS-22 |
-| [`staff_user`](#staff_user) | auth | Mutable | `V2026120710xx` (3.1) | FR-ADM-13, NFR-13, NFR-19 |
-| [`staff_session`](#staff_session) | auth | Security record | `V2026120710xx` (3.1) | NFR-14 |
-| [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | `V2026120710xx` (3.1) | NFR-14 |
+| [`role`](#role) | auth | Reference | `V202612071000__auth_create_role.sql` | AS-22 |
+| [`permission`](#permission) | auth | Reference | `V202612071010__auth_create_permission.sql` | AS-22, NFR-15 |
+| [`role_permission`](#role_permission) | auth | Reference | `V202612071020__auth_create_role_permission.sql` | AS-22 |
+| [`staff_user`](#staff_user) | auth | Mutable | `V202612071040__auth_create_staff_user.sql` | FR-ADM-13, NFR-13, NFR-19 |
+| [`staff_session`](#staff_session) | auth | Security record | `V202612071050__auth_create_staff_session.sql` | NFR-14 |
+| [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | `V202612071055__auth_create_staff_refresh_token.sql` | NFR-14 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -63,8 +63,8 @@ Append-only record of important business changes: who did what, to which entity,
 | Name | Type | Rule |
 |------|------|------|
 | `pk_audit_log` (MySQL names it `PRIMARY`) | Primary key | `id` |
-| `ck_audit_log_action_format` | Check | `REGEXP_LIKE(action, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071070`; the original `REGEXP` followed the case-insensitive collation and accepted lower case) |
-| `ck_audit_log_entity_type_format` | Check | `REGEXP_LIKE(entity_type, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071070`) |
+| `ck_audit_log_action_format` | Check | `REGEXP_LIKE(action, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071100`; the original `REGEXP` followed the case-insensitive collation and accepted lower case) |
+| `ck_audit_log_entity_type_format` | Check | `REGEXP_LIKE(entity_type, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071100`) |
 | `fk_audit_log_organization_id` | Foreign key | **Planned in 3.2** → `organization(id)` |
 | `fk_audit_log_branch_id` | Foreign key | **Planned in 3.2** → `branch(id)` |
 
@@ -352,5 +352,5 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612071030` | `V202612071030__auth_seed_roles_and_permissions.sql` | auth | Seeds 4 roles, 2 permissions and their grants |
 | `202612071040` | `V202612071040__auth_create_staff_user.sql` | auth | Creates `staff_user` |
 | `202612071050` | `V202612071050__auth_create_staff_session.sql` | auth | Creates `staff_session` |
-| `202612071060` | `V202612071060__auth_create_staff_refresh_token.sql` | auth | Creates `staff_refresh_token` |
-| `202612071070` | `V202612071070__audit_make_code_checks_case_sensitive.sql` | audit | Makes the `audit_log` format checks case-sensitive (fix forward) |
+| `202612071055` | `V202612071055__auth_create_staff_refresh_token.sql` | auth | Creates `staff_refresh_token` |
+| `202612071100` | `V202612071100__audit_make_code_checks_case_sensitive.sql` | audit | Makes the `audit_log` format checks case-sensitive (fix forward) |

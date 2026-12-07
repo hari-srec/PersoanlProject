@@ -49,7 +49,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleBakeFlow(BakeFlowException ex, HttpServletRequest request) {
         ErrorCode code = ex.getErrorCode();
         log.debug("Request rejected with {}: {}", code.code(), ex.getMessage());
-        return respond(ProblemDetailFactory.create(code, ex.getMessage(), request.getRequestURI()));
+        return respond(ProblemDetailFactory.create(
+                code, code.status(), ex.getMessage(), request.getRequestURI(), ex.getFieldErrors()));
     }
 
     // ---------- Security exceptions thrown inside controllers / method security ----------

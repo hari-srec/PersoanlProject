@@ -97,6 +97,7 @@ Defined in `com.bakeflow.shared.error.SharedErrorCode`. Module-specific codes ar
 | `SHARED_NOT_ACCEPTABLE` | 406 | Not acceptable | The `Accept` header asks for a type the endpoint cannot produce |
 | `SHARED_UNSUPPORTED_MEDIA_TYPE` | 415 | Unsupported media type | Body is not `application/json` |
 | `SHARED_CONFLICT` | 409 | Conflict | Generic state conflict (modules should prefer a specific code) |
+| `SHARED_DATA_CONFLICT` | 409 | Data conflict | *(from 3.1 slice 4)* A database constraint rejected the change (duplicate key, MySQL 1062; check constraint, MySQL 3819). `detail` is generic; no SQL, table, constraint or value is ever returned |
 | `SHARED_BUSINESS_RULE_VIOLATION` | 422 | Business rule violation | Generic rule violation (modules should prefer a specific code) |
 | `SHARED_INTERNAL_ERROR` | 500 | Internal server error | Any unexpected exception; details only in the logs |
 

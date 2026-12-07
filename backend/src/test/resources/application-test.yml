@@ -12,3 +12,12 @@ spring:
   flyway:
     # Production migrations plus test-only tables (test_widget for BaseEntity tests).
     locations: classpath:db/migration,classpath:db/testmigration
+
+# Test-only auth values (not a default: src/test only). Tests create their own staff, so no bootstrap.
+bakeflow:
+  auth:
+    jwt:
+      secret: //Epz/gQsqE57vABlYaCgcV0oFQ22i4MyM+XAMNGOA1FgszXmeKX4lr0Z5Moe76Y
+    allowed-origins: http://localhost:5173
+    bootstrap:
+      enabled: false

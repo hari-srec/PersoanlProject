@@ -13,3 +13,15 @@ logging:
       console: ""                  # readable plain-text logs while developing
   level:
     com.bakeflow: DEBUG
+
+# Development-only auth values. NEVER use them anywhere else; production values come from the environment.
+bakeflow:
+  auth:
+    jwt:
+      secret: ${BAKEFLOW_AUTH_JWT_SECRET:OL9BHGCYWWkrIz8JV5lGIoTbneUGVtxOtyeRV6g1mrX7V8xFu+cE3OYfuL1Xq12r}
+    allowed-origins: ${BAKEFLOW_AUTH_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173}
+    refresh-cookie:
+      secure: false                                 # browsers may reject Secure cookies on http://localhost
+    bootstrap:
+      username: ${BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME:admin}
+      password: ${BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD:warm bread at dawn}   # must be changed at first login

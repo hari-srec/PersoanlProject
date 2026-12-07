@@ -47,3 +47,26 @@ logging:
   structured:
     format:
       console: ecs                 # JSON logs (NFR-45); the dev profile switches to plain text
+
+# Authentication (module 3.1). Secrets have NO defaults here: outside the dev profile they must come from the
+# environment, otherwise start-up fails (ADR-023, ADR-041). See authentication-and-authorization.md §12.
+bakeflow:
+  auth:
+    jwt:
+      secret: ${BAKEFLOW_AUTH_JWT_SECRET:}          # Base64, at least 32 bytes (256 bits)
+    allowed-origins: ${BAKEFLOW_AUTH_ALLOWED_ORIGINS:} # comma-separated, e.g. https://app.example.in
+    access-token-ttl: PT15M
+    session-ttl: PT12H
+    refresh-cookie:
+      secure: true                                  # may be false only in the dev profile (ADR-038)
+    lockout:
+      max-failures: 5
+      window: PT15M
+      duration: PT15M
+    password:
+      min-length: 12
+    bootstrap:
+      enabled: true
+      username: ${BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME:}
+      password: ${BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD:}
+      full-name: ${BAKEFLOW_BOOTSTRAP_ADMIN_FULL_NAME:Platform administrator}

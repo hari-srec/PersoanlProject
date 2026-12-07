@@ -92,6 +92,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void bakeFlowExceptionWithFieldErrorsReturnsThemInErrors() throws Exception {
+        mvc.perform(get("/test/errors/fields"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Two fields are wrong."))
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors[0].field").value("newPassword"))
+                .andExpect(jsonPath("$.errors[1].message").value("must not contain your username"));
+    }
+
+    @Test
     void businessRuleViolationReturns422() throws Exception {
         mvc.perform(get("/test/errors/rule"))
                 .andExpect(status().isUnprocessableContent())

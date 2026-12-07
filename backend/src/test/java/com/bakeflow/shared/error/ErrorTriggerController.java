@@ -72,6 +72,22 @@ class ErrorTriggerController {
         throw new AccessDeniedException("internal reason that must not leak");
     }
 
+    @GetMapping("/fields")
+    String fields() {
+        throw new FieldProblemException();
+    }
+
+    static class FieldProblemException extends BakeFlowException {
+        FieldProblemException() {
+            super(
+                    TestErrorCode.STOCK_CONFLICT,
+                    "Two fields are wrong.",
+                    java.util.List.of(
+                            new FieldErrorItem("newPassword", "must be at least 12 characters"),
+                            new FieldErrorItem("newPassword", "must not contain your username")));
+        }
+    }
+
     @GetMapping("/boom")
     String boom() {
         throw new IllegalStateException("db password=secret123 at com.bakeflow.Internal");
