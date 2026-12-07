@@ -750,6 +750,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** A **`DevDataSeeder`** (`@Profile("dev")` `ApplicationRunner` in the organization module's `infrastructure.devdata` package) creates the data **through the application services**, so domain rules, password hashing and audit all apply. It is idempotent (does nothing if the organization `Chennai Delights Bakery` exists). Dev users get the documented dev password and no forced change. A test proves the seeder bean does not exist outside the `dev` profile.
 - **Alternatives considered:** *Flyway `db/devdata` SQL* (needs pre-computed BCrypt hashes in the repository, bypasses domain rules, and dev-only migration versions make a database unusable with other profiles); *manual setup in the UI* (slow, not repeatable).
 - **Consequences:** ✅ Realistic data created by the same rules as production. ⚠️ Coding-conventions §4.6 is amended: development sample data comes from the dev seeder, not from `db/devdata`.
+- **Implementation note (3.2 slice 5):** the seeded users get the dev password through auth's `DevelopmentPasswords` interface, whose only implementation is a `@Profile("dev")` bean (policy-checked, clears the forced change), so no other environment can set a known password. Usernames: `org.admin`, `tng.manager`, `tng.staff`, `ann.staff` (README). The seeder runs after the bootstrap admin runner (explicit `@Order`) and uses GSTIN `33AAACD5678E1ZS`.
 
 ## ADR-053 – `audit_log` stays without foreign keys
 

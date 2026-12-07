@@ -25,3 +25,6 @@ bakeflow:
     bootstrap:
       username: ${BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME:admin}
       password: ${BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD:warm bread at dawn}   # must be changed at first login
+  # Dev sample data (ADR-052): password of the seeded staff users (org.admin, tng.manager, tng.staff, ann.staff)
+  dev-data:
+    staff-password: ${BAKEFLOW_DEV_STAFF_PASSWORD:warm bread at dawn}

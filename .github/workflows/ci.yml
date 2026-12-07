@@ -58,6 +58,7 @@ jobs:
             backend/target/failsafe-reports/
             backend/target/site/jacoco/
             backend/target/site/jacoco-it/
+            backend/target/site/jacoco-merged/
           if-no-files-found: ignore
           retention-days: 14
 

@@ -59,6 +59,17 @@ On its first start the `dev` profile creates one platform administrator, because
 |----------|----------|-------|
 | `admin` | `warm bread at dawn` | Development only. You must choose a new password at first login (12–64 characters; a few unrelated words work well) |
 
+The `dev` profile also seeds sample data once (ADR-052): the organization **Chennai Delights Bakery** with the branches **Anna Nagar (ANN)**, **T. Nagar (TNG)** and **Velachery (VEL)**, and these staff users (no forced password change):
+
+| Username | Password | Role | Branches |
+|----------|----------|------|----------|
+| `org.admin` | `warm bread at dawn` | Organization admin | all (no assignment needed) |
+| `tng.manager` | `warm bread at dawn` | Branch manager | TNG |
+| `tng.staff` | `warm bread at dawn` | Branch staff | TNG |
+| `ann.staff` | `warm bread at dawn` | Branch staff | ANN |
+
+Override the password with `BAKEFLOW_DEV_STAFF_PASSWORD`. To re-seed, reset the database (see "Stopping and resetting").
+
 Sign in at <http://localhost:5173/login>. Refreshing the page keeps you signed in (refresh cookie); **Sign out** in the header ends the session in all tabs.
 
 Outside the `dev` profile there are **no defaults**: set `BAKEFLOW_AUTH_JWT_SECRET` (`openssl rand -base64 48`), `BAKEFLOW_AUTH_ALLOWED_ORIGINS`, and for the very first start `BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME` / `BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD`, or the backend refuses to start (see `.env.example`).
@@ -74,8 +85,10 @@ Outside the `dev` profile there are **no defaults**: set `BAKEFLOW_AUTH_JWT_SECR
 
 ```bash
 # Backend: unit tests, integration tests (Testcontainers – Docker must be running),
-# Spring Modulith and ArchUnit checks, Spotless formatting check, JaCoCo report
-cd backend && ./mvnw -B verify
+# Spring Modulith and ArchUnit checks, Spotless formatting check, JaCoCo coverage gates
+# (unit + integration merged: ≥ 80 % lines, ≥ 70 % branches, application packages ≥ 85 % lines; ADR-054).
+# Always with clean (see CLAUDE.md). Merged report: backend/target/site/jacoco-merged/index.html
+cd backend && ./mvnw -B clean verify
 ./mvnw spotless:apply                   # fix formatting
 
 # Frontend

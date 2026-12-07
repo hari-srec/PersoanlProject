@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,8 @@ import org.springframework.stereotype.Component;
  * is fine.
  */
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE
+        + 10) // before the dev data seeder, which would otherwise make the staff table non-empty
 public class BootstrapAdminRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(BootstrapAdminRunner.class);
