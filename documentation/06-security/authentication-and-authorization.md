@@ -56,7 +56,7 @@ flowchart LR
 
 | Aspect | Design |
 |--------|--------|
-| Format | JWT, signed with **HS256** (ADR-023) using Spring Security's `NimbusJwtEncoder` / `NimbusJwtDecoder`. Dependency: `spring-boot-starter-oauth2-resource-server` (Boot-managed) |
+| Format | JWT, signed with **HS256** (ADR-023) using Spring Security's `NimbusJwtEncoder` / `NimbusJwtDecoder`. Dependency: `spring-boot-starter-security-oauth2-resource-server` (Boot-managed) |
 | Key | `BAKEFLOW_AUTH_JWT_SECRET`, Base64-encoded, **at least 32 bytes (256 bits)**. Start-up fails if it is missing or shorter in every profile except `dev`, whose development key lives **only** in `application-dev.yml`. Tests provide their own key in `src/test/resources/application-test.yml` |
 | Lifetime | **15 minutes** (NFR-14: at most 15) |
 | Clock skew | **At most 30 seconds** when validating `exp` |
@@ -141,7 +141,7 @@ Spring Security's `csrf()` stays disabled, and this is now a documented decision
 | Hashing | `DelegatingPasswordEncoder`, default `BCryptPasswordEncoder` with **strength 12** (NFR-13). Stored as `{bcrypt}$2a$12$…` |
 | Length | **12 – 64 characters and at most 72 bytes in UTF-8** (OQ-30). Both are checked: Tamil letters take 3 bytes and most emoji 4, so a 30-character Tamil passphrase (90 bytes) is rejected even though it is under 64 characters. Nothing is ever silently truncated. Violations: `400 AUTH_PASSWORD_POLICY_VIOLATION`, one `errors` entry per broken rule |
 | Composition rules | None (NIST SP 800-63B). Passphrases encouraged: "tray of warm buns at six" |
-| Rejected | On the bundled common-password list (top 10,000, case-insensitive); contains the username; equal to the current password |
+| Rejected | On the bundled common-password list (top 10,000, case-insensitive); contains the username; equal to the current password; **mostly a blocked word** plus digits or symbols (blocked words configured in `bakeflow.auth.password.blocked-words`: bakeflow, bakery, bread, cake, pastry, annanagar, tnagar, velachery, admin, password; branch names added in 3.2; common substitutions such as `@→a` undone first); **one repeated character**; **a simple sequence** (digits, alphabet, keyboard rows, either direction). Long passphrases that merely contain a blocked word pass |
 | Change required | `is_password_change_required` after bootstrap and (3.2) admin reset. While set, the token has `pcr: true` and only own-profile and own-password actions are allowed |
 | Where checked | `PasswordPolicy` in `auth.domain` (pure logic, unit-tested). Messages are returned as field errors on `newPassword` |
 | Never | Logged, audited, returned, put into exception messages, or stored reversibly. Request DTOs override `toString()` to hide password fields |

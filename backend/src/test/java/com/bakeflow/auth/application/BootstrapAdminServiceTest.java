@@ -16,6 +16,7 @@ import com.bakeflow.auth.infrastructure.persistence.StaffUserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,7 @@ class BootstrapAdminServiceTest {
                 staffUsers,
                 roles,
                 encoder,
-                new PasswordPolicy(12, Set.of("unbelievable")),
+                new PasswordPolicy(12, Set.of("unbelievable"), List.of("admin", "bakery")),
                 audit,
                 Clock.fixed(Instant.parse("2026-12-07T05:00:00Z"), ZoneOffset.UTC));
     }
@@ -83,6 +84,9 @@ class BootstrapAdminServiceTest {
         assertThatThrownBy(() -> service.bootstrapIfNoStaff("vikram", "vikram is admin!", "Admin"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("username");
+        assertThatThrownBy(() -> service.bootstrapIfNoStaff("vikram", "Bakery@2026!!", "Admin"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("easy-to-guess word");
         verify(staffUsers, never()).save(any());
     }
 

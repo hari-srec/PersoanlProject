@@ -30,6 +30,9 @@ public class AuthSecurityBeans {
 
     @Bean
     PasswordPolicy passwordPolicy(AuthProperties properties) {
-        return new PasswordPolicy(properties.password().minLength(), CommonPasswordList.load());
+        return new PasswordPolicy(
+                properties.password().minLength(),
+                CommonPasswordList.load(),
+                properties.password().blockedWords());
     }
 }

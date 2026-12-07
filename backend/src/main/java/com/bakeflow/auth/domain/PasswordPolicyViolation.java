@@ -8,6 +8,10 @@ public enum PasswordPolicyViolation {
             + " bytes in UTF-8 (Tamil letters and emoji take 3–4 bytes each)"),
     TOO_COMMON("is too common; choose a longer, less predictable passphrase"),
     CONTAINS_USERNAME("must not contain your username"),
+    BASED_ON_BLOCKED_WORD("is mostly an easy-to-guess word (such as the bakery's or a branch's name) with digits or"
+            + " symbols; use a passphrase of several words instead"),
+    REPEATED_CHARACTER("must not be one character repeated"),
+    SIMPLE_SEQUENCE("must not be a simple sequence such as 123456…, abcdef… or qwerty…"),
     SAME_AS_CURRENT("must be different from your current password");
 
     private final String messageTemplate;

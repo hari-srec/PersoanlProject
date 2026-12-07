@@ -38,12 +38,24 @@ class AuthPropertiesTest {
                     assertThat(p.lockout().maxFailures()).isEqualTo(5);
                     assertThat(p.lockout().window()).isEqualTo(Duration.ofMinutes(15));
                     assertThat(p.password().minLength()).isEqualTo(12);
+                    assertThat(p.password().blockedWords()).isEmpty();
                     assertThat(p.bootstrap().enabled()).isTrue();
                     assertThat(p.jwt().issuer()).isEqualTo("bakeflow");
                     assertThat(p.jwt().audience()).isEqualTo("bakeflow-api");
                     assertThat(p.jwt().secretBytes()).hasSizeGreaterThanOrEqualTo(32);
                     assertThat(p.jwt().toString()).doesNotContain(VALID);
                 });
+    }
+
+    @Test
+    void bindsBlockedWordsFromACommaSeparatedList() {
+        runner.withPropertyValues(
+                        "bakeflow.auth.jwt.secret=" + VALID,
+                        "bakeflow.auth.allowed-origins=http://a.test",
+                        "bakeflow.auth.password.blocked-words=bakery,bread,velachery")
+                .run(context -> assertThat(
+                                context.getBean(AuthProperties.class).password().blockedWords())
+                        .containsExactly("bakery", "bread", "velachery"));
     }
 
     @Test

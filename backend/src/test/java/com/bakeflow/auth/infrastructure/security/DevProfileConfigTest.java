@@ -3,6 +3,7 @@ package com.bakeflow.auth.infrastructure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bakeflow.auth.domain.PasswordPolicy;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
@@ -22,7 +23,11 @@ class DevProfileConfigTest {
         String username = defaultOf(dev.getProperty("bakeflow.auth.bootstrap.username"));
         String secret = defaultOf(dev.getProperty("bakeflow.auth.jwt.secret"));
 
-        PasswordPolicy policy = new PasswordPolicy(12, CommonPasswordList.load());
+        List<String> blockedWords = List.of(load("application.yml")
+                .getProperty("bakeflow.auth.password.blocked-words")
+                .split(","));
+        assertThat(blockedWords).contains("bread", "admin");
+        PasswordPolicy policy = new PasswordPolicy(12, CommonPasswordList.load(), blockedWords);
         assertThat(policy.check(password, username, null)).isEmpty();
         new AuthProperties.Jwt(secret, "bakeflow", "bakeflow-api"); // throws if shorter than 32 bytes
         assertThat(dev.getProperty("bakeflow.auth.refresh-cookie.secure")).isEqualTo("false");

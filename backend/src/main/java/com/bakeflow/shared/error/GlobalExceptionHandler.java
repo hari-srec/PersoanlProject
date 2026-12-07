@@ -6,6 +6,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -42,6 +43,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     static final String VALIDATION_DETAIL = "One or more fields are invalid.";
     static final String MALFORMED_DETAIL = "The request body is missing or is not valid JSON.";
     static final String INTERNAL_DETAIL = "An unexpected error occurred. Quote the traceId when reporting it.";
+    static final String DATA_CONFLICT_DETAIL =
+            "The change conflicts with existing data. Refresh the page and try again, or quote the traceId.";
 
     // ---------- BakeFlow exceptions ----------
 
@@ -94,6 +97,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 VALIDATION_DETAIL,
                 request.getRequestURI(),
                 List.of(new FieldErrorItem(ex.getName(), "has an invalid value"))));
+    }
+
+    // ---------- Database constraint violations: 409 without SQL details ----------
+
+    /**
+     * Duplicate keys (MySQL 1062) and check constraints (MySQL 3819) arrive here as
+     * {@link DataIntegrityViolationException} (see {@code MySqlConstraintTranslationConfig}). The message contains
+     * SQL, table, constraint and the offending value, possibly personal data, so neither the response nor the log
+     * includes it; the log records the exception type and the database error code only.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn(
+                "Data conflict on {} {}: {} (database error code {})",
+                request.getMethod(),
+                request.getRequestURI(),
+                ex.getClass().getSimpleName(),
+                databaseErrorCode(ex));
+        return respond(ProblemDetailFactory.create(
+                SharedErrorCode.DATA_CONFLICT, DATA_CONFLICT_DETAIL, request.getRequestURI()));
     }
 
     // ---------- Anything else: 500 without details ----------
@@ -224,6 +247,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     // ---------- helpers ----------
+
+    private static String databaseErrorCode(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLException sql) {
+                return String.valueOf(sql.getErrorCode());
+            }
+        }
+        return "unknown";
+    }
 
     private static FieldErrorItem toItem(FieldError error) {
         return new FieldErrorItem(error.getField(), error.getDefaultMessage());

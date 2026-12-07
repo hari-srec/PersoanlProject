@@ -65,6 +65,9 @@ bakeflow:
       duration: PT15M
     password:
       min-length: 12
+      # Context-specific words (NIST): a password may not be mostly one of these plus digits/symbols.
+      # Module 3.2 adds the real branch names from the database.
+      blocked-words: bakeflow,bakery,bread,cake,pastry,annanagar,tnagar,velachery,admin,password
     bootstrap:
       enabled: true
       username: ${BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME:}

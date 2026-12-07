@@ -28,7 +28,7 @@ class BootstrapAdminRunnerTest {
                 new AuthProperties.RefreshCookie("bakeflow_staff_refresh", true),
                 List.of("http://localhost:5173"),
                 new AuthProperties.Lockout(5, Duration.ofMinutes(15), Duration.ofMinutes(15)),
-                new AuthProperties.Password(12),
+                new AuthProperties.Password(12, List.of("bakery")),
                 new AuthProperties.Bootstrap(enabled, "vikram", "warm bread at dawn", "Vikram"));
     }
 

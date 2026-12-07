@@ -88,6 +88,15 @@ class ErrorTriggerController {
         }
     }
 
+    @GetMapping("/data-conflict")
+    String dataConflict() {
+        throw new org.springframework.dao.DuplicateKeyException(
+                "PreparedStatementCallback; SQL [INSERT INTO staff_user (username) VALUES (?)];"
+                        + " Duplicate entry 'karthik.tn' for key 'staff_user.uk_staff_user_username'",
+                new java.sql.SQLIntegrityConstraintViolationException(
+                        "Duplicate entry 'karthik.tn' for key 'staff_user.uk_staff_user_username'", "23000", 1062));
+    }
+
     @GetMapping("/boom")
     String boom() {
         throw new IllegalStateException("db password=secret123 at com.bakeflow.Internal");

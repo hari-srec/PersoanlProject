@@ -90,8 +90,13 @@ public record AuthProperties(
             @DefaultValue("PT15M") Duration window,
             @DefaultValue("PT15M") Duration duration) {}
 
+    /**
+     * @param blockedWords context-specific words a password must not be mostly made of (ADR-039); configured in
+     *     application.yml, extended with branch names in module 3.2
+     */
     public record Password(
-            @DefaultValue("12") @Min(8) @Max(64) int minLength) {}
+            @DefaultValue("12") @Min(8) @Max(64) int minLength,
+            @DefaultValue List<@NotBlank String> blockedWords) {}
 
     /**
      * First SUPER_ADMIN (ADR-041). Username and password come from {@code BAKEFLOW_BOOTSTRAP_ADMIN_*}; only the dev

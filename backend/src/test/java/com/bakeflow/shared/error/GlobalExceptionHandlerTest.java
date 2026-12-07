@@ -102,6 +102,25 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void dataIntegrityViolationReturns409WithoutAnySqlDetails() throws Exception {
+        MvcResult result = mvc.perform(get("/test/errors/data-conflict").header(CorrelationId.HEADER, TRACE))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SHARED_DATA_CONFLICT"))
+                .andExpect(jsonPath("$.type").value("urn:bakeflow:problem:shared-data-conflict"))
+                .andExpect(jsonPath("$.detail").value(GlobalExceptionHandler.DATA_CONFLICT_DETAIL))
+                .andExpect(jsonPath("$.traceId").value(TRACE))
+                .andReturn();
+        String body = result.getResponse().getContentAsString();
+        assertThat(body)
+                .doesNotContain("karthik")
+                .doesNotContain("Duplicate")
+                .doesNotContain("staff_user")
+                .doesNotContain("uk_")
+                .doesNotContain("INSERT")
+                .doesNotContain("SQL");
+    }
+
+    @Test
     void businessRuleViolationReturns422() throws Exception {
         mvc.perform(get("/test/errors/rule"))
                 .andExpect(status().isUnprocessableContent())

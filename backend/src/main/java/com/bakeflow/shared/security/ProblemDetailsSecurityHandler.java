@@ -6,6 +6,7 @@ import com.bakeflow.shared.error.SharedErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
@@ -32,18 +33,27 @@ public class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, 
     public void commence(
             HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException {
-        write(response, request, SharedErrorCode.UNAUTHORIZED, "Authentication is required to access this resource.");
+        // RFC 6750: tell bearer-token clients how to authenticate. No error details are given.
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        writeProblem(
+                request, response, SharedErrorCode.UNAUTHORIZED, "Authentication is required to access this resource.");
     }
 
     @Override
     public void handle(
             HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException)
             throws IOException {
-        write(response, request, SharedErrorCode.FORBIDDEN, "You do not have permission to access this resource.");
+        writeProblem(
+                request, response, SharedErrorCode.FORBIDDEN, "You do not have permission to access this resource.");
     }
 
-    private void write(HttpServletResponse response, HttpServletRequest request, ErrorCode code, String detail)
+    /**
+     * Writes a Problem Details body from a filter (outside Spring MVC), for example the auth module's Origin check and
+     * password-change gate. Responses are never cached.
+     */
+    public void writeProblem(HttpServletRequest request, HttpServletResponse response, ErrorCode code, String detail)
             throws IOException {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         ProblemDetail problem = ProblemDetailFactory.create(code, detail, request.getRequestURI());
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
