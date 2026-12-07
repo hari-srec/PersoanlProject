@@ -21,13 +21,19 @@ This file tells AI coding assistants (and humans) how to work on **BakeFlow**, a
 ## 2. Non-negotiable rules
 
 1. **Follow the accepted ADRs and the coding conventions exactly.** If a request conflicts with them, say so and stop. Do not silently deviate.
-2. **Work in small, reviewable slices.** After each slice: run the relevant build or tests, show the result, summarise, and wait for the owner's "continue".
-3. **Design before code.** Every Phase 3 module starts with a DESIGN step (data dictionary, API docs, workflows) that the owner reviews before any code is written.
-4. **No git commits, pushes, resets or staging changes.** The owner commits. Read-only git commands (`git status`, `git log`, `git diff`) are fine.
+2. **Fast mode: work in slices without stopping.** After each slice run `./mvnw -B clean verify` (plus `npm run lint`, `npm run format:check`, `npm test`, `npm run build` when the frontend changed). When everything is green, **commit the slice on the current branch** with a Conventional Commit message (docs updated in the same commit as the code) and continue with the next slice. **Stop only when:**
+   1. a build or test still fails after 3 fix attempts;
+   2. a business or security decision is genuinely the owner's (not a technical detail): group all such questions and ask them at once, each with a recommendation;
+   3. a design would contradict an Accepted ADR or a business rule;
+   4. a new dependency is needed (follow ADR-017, list it; continue if it passes the 14-day rule);
+   5. the module is complete. Then give **one final report**: what was built, key decisions, debt added and closed, test counts, commits (hash + message), and what the owner must test in the browser (including still-pending manual tests).
+3. **Design before code.** Every Phase 3 module starts with a DESIGN step (data dictionary, API docs, workflows). Apply your own recommendations to technical choices, record them as ADRs (Accepted) and continue into implementation. Stop only for open questions that change business behaviour (money, GST, stock rules, permissions, customer-facing rules), each with a recommendation.
+4. **Git:** you may stage, commit and create branches. **Never push, never merge into `main`, never rewrite history** (no amend, rebase, reset of shared commits), **never force anything.**
 5. **Ask before touching the developer's machine configuration** (`~/.zshrc`, `~/.testcontainers.properties`, Homebrew, Colima settings). Never put machine-specific paths or secrets in the repository.
 6. **Version policy (ADR-017):** pin exact versions; only use releases that are at least 14 days old; let the Spring Boot BOM manage what it manages.
 7. **Never weaken a safety rule to make a test pass.** Stock never goes negative, expired batches are never sold, money is `BigDecimal`, timestamps are UTC.
 8. **Report honestly.** If a test fails or a step was skipped, say so with the output.
+9. **Quality rules stay:** TDD where sensible, all negative and security tests, ArchUnit and `BranchScopeContractIT` green, no secrets in logs or audit.
 
 ## 3. Key technical rules (summary – details in the conventions)
 
