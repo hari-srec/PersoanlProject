@@ -21,6 +21,7 @@ import com.bakeflow.organization.NoShowRefundPolicy;
 import com.bakeflow.organization.api.dto.AddressResponse;
 import com.bakeflow.organization.api.dto.OrganizationResponse;
 import com.bakeflow.organization.api.dto.OrganizationSettingsResponse;
+import com.bakeflow.organization.application.BranchService;
 import com.bakeflow.organization.application.OrganizationService;
 import com.bakeflow.organization.application.OrganizationSettingsService;
 import com.bakeflow.shared.web.PageResponse;
@@ -99,6 +100,9 @@ class OrganizationControllerTest {
     @MockitoBean
     OrganizationSettingsService settings;
 
+    @MockitoBean
+    BranchService branches;
+
     private String token(String role) {
         Long organizationId = "SUPER_ADMIN".equals(role) ? null : 1L;
         return issuer.issue(40, organizationId, role, 900, false).token();
@@ -156,6 +160,27 @@ class OrganizationControllerTest {
         mvc.perform(json(put("/api/v1/organization/settings"), SETTINGS_BODY)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("BRANCH_MANAGER")))
                 .andExpect(status().isForbidden());
+        verifyNoInteractions(organizations, settings);
+    }
+
+    /** TD-21: the permission is checked before the body is read, so no field errors leak to unauthorised callers. */
+    @Test
+    void callerWithoutPermissionSendingAnInvalidBodyGets403WithoutFieldErrors() throws Exception {
+        String invalid = "{\"legalName\": \"\"}";
+
+        mvc.perform(json(put("/api/v1/organization"), invalid)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("BRANCH_STAFF")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SHARED_FORBIDDEN"))
+                .andExpect(jsonPath("$.errors").isEmpty());
+        mvc.perform(json(post("/api/v1/platform/organizations"), invalid)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("ORG_ADMIN")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors").isEmpty());
+        mvc.perform(json(put("/api/v1/organization"), invalid)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token("ORG_ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors").isNotEmpty());
         verifyNoInteractions(organizations, settings);
     }
 

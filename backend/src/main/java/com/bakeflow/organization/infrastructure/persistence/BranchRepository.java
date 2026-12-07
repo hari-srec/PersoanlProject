@@ -15,6 +15,11 @@ public interface BranchRepository extends Repository<Branch, Long> {
 
     List<Branch> findAllByOrganizationIdOrderByNameAsc(Long organizationId);
 
+    List<Branch> findAllByOrganizationIdOrderByCodeAsc(Long organizationId);
+
+    /** Saves and flushes, so the response carries the new {@code version} and timestamps. */
+    Branch saveAndFlush(Branch branch);
+
     List<Branch> findAllByOrganizationIdAndIdIn(Long organizationId, Collection<Long> ids);
 
     /** Includes deactivated branches: codes are never reused (ADR-045). */

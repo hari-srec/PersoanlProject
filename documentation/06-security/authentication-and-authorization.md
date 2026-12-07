@@ -228,7 +228,8 @@ public StockAdjustmentResponse approve(@PathVariable long branchId, @PathVariabl
 
 - `@AuthenticatedOnly` (`@PreAuthorize("isAuthenticated()")`) is for actions any signed-in staff may take.
 - `@PublicEndpoint` marks anonymous endpoints (documentation; the URL rules do the work).
-- **ArchUnit rule:** every public method of a `@RestController` has exactly one of the three annotations. A forgotten annotation fails the build instead of silently allowing access.
+- **ArchUnit rule:** every public method of a `@RestController` has exactly one access annotation (since 3.2 five kinds: the three above plus `@RequiresBranchPermission` and `@RequiresBranchWritePermission`, [branch-access-control.md §4](branch-access-control.md#4-enforcement-in-code)). A forgotten annotation fails the build instead of silently allowing access.
+- **Enforced before the body is read (since 3.2, TD-21):** `AccessRuleInterceptor` checks authentication and the permission (and branch scope) before Spring MVC binds and validates the request body, so a caller without the permission gets `403`, never field errors. `@PreAuthorize` stays as a second layer.
 - An `AnnotationTemplateExpressionDefaults` bean enables the `{value}` placeholder in meta-annotations.
 
 **Layer 3: scope checks** (3.2): application services verify the target organization and branch against the caller's assignments (BR-14, NFR-15). Wrong organization returns `404`; an unassigned branch returns `403`.

@@ -21,12 +21,12 @@
 | `PUT` | `/branches/{branchId}` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
 | `PUT` | `/branches/{branchId}/opening-hours` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
 | `POST` | `/branches/{branchId}/deactivate` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` | Yes, branch must be active |
-| `POST` | `/branches/{branchId}/reactivate` | `@RequiresBranchWritePermission(ORGANIZATION_BRANCH_MANAGE)` + `@InactiveBranchAllowed` | Yes (the only write allowed on an inactive branch) |
-| `GET` | `/branches/{branchId}/staff` | `@RequiresBranchPermission(ORGANIZATION_STAFF_VIEW)` | Yes |
+| `POST` | `/branches/{branchId}/reactivate` | `@RequiresBranchPermission(ORGANIZATION_BRANCH_MANAGE)` + `@InactiveBranchAllowed` | Yes (the only write allowed on an inactive branch) |
+| `GET` | `/branches/{branchId}/staff` | `@RequiresBranchPermission(ORGANIZATION_STAFF_VIEW)` | Yes (implemented with the staff API in 3.2 slice 4) |
 
 ## 2. Common Rules
 
-- **Branch check (ADR-048):** evaluated from **current** database data on every request (organization active, branch, assignments; cached at most for one request). Branch unknown **or in another organization → `404 SHARED_RESOURCE_NOT_FOUND`**; branch of the caller's organization but not assigned (or inactive, for branch roles) → `403 ORGANIZATION_BRANCH_ACCESS_DENIED`; caller's organization inactive → `403 ORGANIZATION_INACTIVE`. SUPER_ADMIN gets `404` (no organization; use `/platform/organizations/{id}/branches`).
+- **Branch check (ADR-048):** evaluated from **current** database data on every request (organization active, branch, assignments; cached at most for one request). Branch unknown **or in another organization → `404 SHARED_RESOURCE_NOT_FOUND`**; branch of the caller's organization but not assigned (or inactive, for branch roles) → `403 ORGANIZATION_BRANCH_ACCESS_DENIED`; caller's organization inactive → `403 ORGANIZATION_INACTIVE`. SUPER_ADMIN holds no branch permission and gets `403 SHARED_FORBIDDEN` (use `/platform/organizations/{id}/branches`). Permission and branch scope are checked **before** the request body is read, so callers who may not act never receive field errors (TD-21).
 - **Inactive branches:** reads stay allowed for ORG_ADMIN (history, reports); every write is rejected with **`409 ORGANIZATION_BRANCH_INACTIVE`** (the request is valid but conflicts with the branch's current state; reactivation resolves it), except reactivation itself.
 - **Code (ADR-045):** exactly three capital letters; unique per organization **including deactivated branches**; never reused; **cannot be changed** (there is no `code` field in `PUT`).
 - **Opening hours (ADR-046):** seven entries, Monday (1) to Sunday (7), times in IST `HH:mm`, `opensAt < closesAt`, or `closed: true`.
@@ -74,7 +74,7 @@
 |--------|--------|
 | ORG_ADMIN | Branches of the organization; `?active=true|false|all` (**default `true`**, so deactivated branches are hidden from the switcher; the admin branch list asks for `all`) |
 | BRANCH_MANAGER, BRANCH_STAFF | Only **assigned and active** branches (this list drives the header branch switcher); the `active` parameter is ignored |
-| SUPER_ADMIN | `404` (use the platform endpoint) |
+| SUPER_ADMIN | `403 SHARED_FORBIDDEN` (no branch permission; use the platform endpoint) |
 
 Sorted by `code`. No pagination (at most 10 branches, AS-30).
 
@@ -95,7 +95,7 @@ ORG_ADMIN. Body = `BranchResponse` fields without `id`, `active`, `version`, tim
 | `201` | – | `BranchResponse`; `Location: /api/v1/branches/{id}` |
 | `400` | `SHARED_VALIDATION_FAILED` | Field errors, for example `code`: "must be exactly three capital letters" |
 | `409` | `ORGANIZATION_BRANCH_CODE_TAKEN` / `ORGANIZATION_BRANCH_NAME_TAKEN` | Duplicate (also against deactivated branches) |
-| `409` | `ORGANIZATION_INACTIVE` | The organization is inactive |
+| `403` | `ORGANIZATION_INACTIVE` | The organization is inactive |
 
 ### GET /branches/{branchId}
 

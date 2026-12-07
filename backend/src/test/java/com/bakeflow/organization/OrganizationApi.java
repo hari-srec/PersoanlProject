@@ -71,7 +71,16 @@ public final class OrganizationApi {
     }
 
     public String accessTokenOf(StaffUser staff) throws Exception {
-        return auth.accessToken(login(staff));
+        return accessTokenOf(staff, PASSWORD);
+    }
+
+    public String accessTokenOf(StaffUser staff, String password) throws Exception {
+        MvcResult result = auth.login(staff.getUsername(), password);
+        if (result.getResponse().getStatus() != 200) {
+            throw new IllegalStateException(
+                    "login failed: " + result.getResponse().getContentAsString());
+        }
+        return auth.accessToken(result);
     }
 
     public MvcResult call(HttpMethod method, String path, String accessToken, @Nullable Object body) throws Exception {

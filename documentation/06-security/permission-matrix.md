@@ -105,7 +105,7 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 | `POST /api/v1/branches` | `@RequiresPermission` | `ORGANIZATION_BRANCH_MANAGE` |
 | `GET /api/v1/branches/{branchId}` | `@RequiresBranchPermission` | `ORGANIZATION_BRANCH_VIEW` |
 | `PUT /api/v1/branches/{branchId}`, `PUT …/opening-hours`, `POST …/deactivate` | `@RequiresBranchWritePermission` | `ORGANIZATION_BRANCH_MANAGE` |
-| `POST /api/v1/branches/{branchId}/reactivate` | `@RequiresBranchWritePermission` + `@InactiveBranchAllowed` | `ORGANIZATION_BRANCH_MANAGE` |
+| `POST /api/v1/branches/{branchId}/reactivate` | `@RequiresBranchPermission` + `@InactiveBranchAllowed` | `ORGANIZATION_BRANCH_MANAGE` |
 | `GET /api/v1/branches/{branchId}/staff` | `@RequiresBranchPermission` | `ORGANIZATION_STAFF_VIEW` |
 | `GET /api/v1/staff`, `GET /api/v1/staff/{staffId}` | `@RequiresPermission` | `ORGANIZATION_STAFF_VIEW` |
 | `POST /api/v1/staff`, `PUT /api/v1/staff/{staffId}`, `PUT …/role`, `PUT …/branches`, `POST …/deactivate`, `POST …/reactivate` | `@RequiresPermission` | `ORGANIZATION_STAFF_MANAGE` |

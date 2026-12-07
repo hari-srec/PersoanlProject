@@ -117,6 +117,11 @@ public class Branch extends BaseEntity implements OrganizationOwned {
                 .toList();
     }
 
+    /** Validates that the schedule names each of the seven days exactly once; returns it Monday first. */
+    public static List<DailyHours> requireFullWeek(List<DailyHours> hours) {
+        return List.copyOf(toWeek(hours).values());
+    }
+
     /** Validates a three-capital-letter code (rejects {@code ann}, {@code ANNA}, {@code A1N}). */
     public static String validateCode(String code) {
         if (!CODE.matcher(code).matches()) {

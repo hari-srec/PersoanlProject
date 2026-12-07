@@ -78,4 +78,18 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule organizationOwnedRepositoriesAreScoped =
             ArchitectureRules.ORGANIZATION_OWNED_REPOSITORIES_ARE_SCOPED;
+
+    /** ADR-048 branch rules (self-tested in BranchRuleSelfTest). */
+    @ArchTest
+    static final ArchRule branchIdEndpointsAreBranchScoped = ArchitectureRules.BRANCH_ID_ENDPOINTS_ARE_BRANCH_SCOPED;
+
+    @ArchTest
+    static final ArchRule branchWritesUseTheWriteVariant = ArchitectureRules.BRANCH_WRITES_USE_THE_WRITE_VARIANT;
+
+    @ArchTest
+    static final ArchRule branchAnnotationsHaveABranchId = ArchitectureRules.BRANCH_ANNOTATIONS_HAVE_A_BRANCH_ID;
+
+    @ArchTest
+    static final ArchRule inactiveBranchAllowedOnlyOnReadVariantWrites =
+            ArchitectureRules.INACTIVE_BRANCH_ALLOWED_ONLY_ON_READ_VARIANT_WRITES;
 }

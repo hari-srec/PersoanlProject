@@ -57,13 +57,22 @@ public final class PasswordPolicy {
         }
         this.minLength = minLength;
         this.commonPasswordsLowerCase = Set.copyOf(commonPasswordsLowerCase);
-        this.blockedWordsLowerCase = blockedWords.stream()
+        this.blockedWordsLowerCase = normaliseBlockedWords(blockedWords);
+    }
+
+    /** Letters only, lower case, distinct, longest first (so "bakeflow" is removed before a word it contains). */
+    private static List<String> normaliseBlockedWords(Collection<String> blockedWords) {
+        return blockedWords.stream()
                 .map(w -> lettersOnly(w.toLowerCase(Locale.ROOT)))
                 .filter(w -> !w.isEmpty())
                 .distinct()
-                // longest first, so "bakeflow" is removed before a shorter word it contains
                 .sorted(Comparator.comparingInt(String::length).reversed())
                 .toList();
+    }
+
+    /** As {@link #check(String, String, String, Collection)} with the configured blocked words only. */
+    public List<PasswordPolicyViolation> check(String password, String username, @Nullable String currentPassword) {
+        return check(password, username, currentPassword, List.of());
     }
 
     /**
@@ -71,9 +80,20 @@ public final class PasswordPolicy {
      *
      * @param username the account's username (rule: must not be contained, case-insensitive)
      * @param currentPassword the current plain-text password when known (password change), otherwise {@code null}
+     * @param contextBlockedWords words of the account's context read per check (branch names and codes, organization
+     *     name; ADR-050), in addition to the configured ones
      */
-    public List<PasswordPolicyViolation> check(String password, String username, @Nullable String currentPassword) {
+    public List<PasswordPolicyViolation> check(
+            String password,
+            String username,
+            @Nullable String currentPassword,
+            Collection<String> contextBlockedWords) {
         Objects.requireNonNull(password, "password");
+        List<String> blockedWords = contextBlockedWords.isEmpty()
+                ? blockedWordsLowerCase
+                : normaliseBlockedWords(
+                        java.util.stream.Stream.concat(blockedWordsLowerCase.stream(), contextBlockedWords.stream())
+                                .toList());
         List<PasswordPolicyViolation> violations = new ArrayList<>();
 
         int characters = password.codePointCount(0, password.length());
@@ -94,7 +114,7 @@ public final class PasswordPolicy {
         if (normalisedUsername.length() >= MIN_USERNAME_LENGTH_TO_CHECK && lower.contains(normalisedUsername)) {
             violations.add(PasswordPolicyViolation.CONTAINS_USERNAME);
         }
-        if (isMostlyBlockedWord(lower)) {
+        if (isMostlyBlockedWord(lower, blockedWords)) {
             violations.add(PasswordPolicyViolation.BASED_ON_BLOCKED_WORD);
         }
         boolean repeated = isOneRepeatedCharacter(password);
@@ -114,14 +134,15 @@ public final class PasswordPolicy {
      * True when the password, reduced to its letters (directly and after undoing common substitutions such as
      * {@code @→a}, {@code 0→o}), consists of blocked words plus fewer than four other letters.
      */
-    private boolean isMostlyBlockedWord(String lower) {
-        return isMostlyBlocked(lettersOnly(lower)) || isMostlyBlocked(lettersOnly(undoLeet(lower)));
+    private static boolean isMostlyBlockedWord(String lower, List<String> blockedWords) {
+        return isMostlyBlocked(lettersOnly(lower), blockedWords)
+                || isMostlyBlocked(lettersOnly(undoLeet(lower)), blockedWords);
     }
 
-    private boolean isMostlyBlocked(String letters) {
+    private static boolean isMostlyBlocked(String letters, List<String> blockedWords) {
         String remaining = letters;
         boolean found = false;
-        for (String word : blockedWordsLowerCase) {
+        for (String word : blockedWords) {
             if (remaining.contains(word)) {
                 found = true;
                 remaining = remaining.replace(word, "");

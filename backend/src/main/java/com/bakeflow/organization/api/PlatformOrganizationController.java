@@ -1,10 +1,12 @@
 package com.bakeflow.organization.api;
 
 import com.bakeflow.organization.OrganizationPermissions;
+import com.bakeflow.organization.api.dto.BranchResponse;
 import com.bakeflow.organization.api.dto.OrganizationRequest;
 import com.bakeflow.organization.api.dto.OrganizationResponse;
 import com.bakeflow.organization.api.dto.OrganizationUpdateRequest;
 import com.bakeflow.organization.api.dto.VersionRequest;
+import com.bakeflow.organization.application.BranchService;
 import com.bakeflow.organization.application.OrganizationService;
 import com.bakeflow.shared.security.RequiresPermission;
 import com.bakeflow.shared.web.PageResponse;
@@ -12,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -35,9 +38,11 @@ public class PlatformOrganizationController {
     static final String BASE = "/api/v1/platform/organizations";
 
     private final OrganizationService organizations;
+    private final BranchService branches;
 
-    public PlatformOrganizationController(OrganizationService organizations) {
+    public PlatformOrganizationController(OrganizationService organizations, BranchService branches) {
         this.organizations = organizations;
+        this.branches = branches;
     }
 
     @GetMapping
@@ -84,5 +89,12 @@ public class PlatformOrganizationController {
     @Operation(summary = "Reactivate an organization")
     public OrganizationResponse reactivate(@PathVariable long organizationId, @Valid @RequestBody VersionRequest body) {
         return organizations.reactivate(organizationId, body.version());
+    }
+
+    @GetMapping("/{organizationId}/branches")
+    @RequiresPermission(OrganizationPermissions.ORGANIZATION_ORGANIZATION_MANAGE)
+    @Operation(summary = "Read-only branch list of an organization (support)")
+    public List<BranchResponse> branches(@PathVariable long organizationId) {
+        return branches.listOfOrganization(organizationId);
     }
 }

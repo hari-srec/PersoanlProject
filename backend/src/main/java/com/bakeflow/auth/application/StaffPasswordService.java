@@ -3,6 +3,7 @@ package com.bakeflow.auth.application;
 import com.bakeflow.audit.AuditEntryRequest;
 import com.bakeflow.audit.AuditRecorder;
 import com.bakeflow.auth.AuthenticatedStaff;
+import com.bakeflow.auth.PasswordBlockedWordsProvider;
 import com.bakeflow.auth.domain.LockoutPolicy;
 import com.bakeflow.auth.domain.PasswordPolicy;
 import com.bakeflow.auth.domain.PasswordPolicyException;
@@ -40,6 +41,7 @@ public class StaffPasswordService {
     private final LockoutPolicy lockoutPolicy;
     private final SessionIssuer sessionIssuer;
     private final AuditRecorder audit;
+    private final List<PasswordBlockedWordsProvider> blockedWordsProviders;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
@@ -52,6 +54,7 @@ public class StaffPasswordService {
             LockoutPolicy lockoutPolicy,
             SessionIssuer sessionIssuer,
             AuditRecorder audit,
+            List<PasswordBlockedWordsProvider> blockedWordsProviders,
             Clock clock) {
         this.staffUsers = staffUsers;
         this.sessions = sessions;
@@ -61,7 +64,19 @@ public class StaffPasswordService {
         this.lockoutPolicy = lockoutPolicy;
         this.sessionIssuer = sessionIssuer;
         this.audit = audit;
+        this.blockedWordsProviders = List.copyOf(blockedWordsProviders);
         this.clock = clock;
+    }
+
+    /** Blocked words of the staff member's organization, read fresh on every check (ADR-050). */
+    private List<String> contextBlockedWords(StaffUser staff) {
+        Long organizationId = staff.getOrganizationId();
+        if (organizationId == null) {
+            return List.of();
+        }
+        return blockedWordsProviders.stream()
+                .flatMap(provider -> provider.blockedWords(organizationId).stream())
+                .toList();
     }
 
     /** Result: a fresh session, or "current password incorrect / account locked" (one answer for both). */
@@ -119,7 +134,7 @@ public class StaffPasswordService {
         }
 
         List<PasswordPolicyViolation> violations =
-                passwordPolicy.check(newPassword, staff.getUsername(), currentPassword);
+                passwordPolicy.check(newPassword, staff.getUsername(), currentPassword, contextBlockedWords(staff));
         if (!violations.isEmpty()) {
             throw new PasswordPolicyException("newPassword", passwordPolicy.messages(violations));
         }

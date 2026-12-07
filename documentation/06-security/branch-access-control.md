@@ -76,7 +76,7 @@ public interface BranchAccessApi {
 }
 ```
 
-Implementation (`BranchAccessService`): per request it reads the caller's organization status, the branch (`id`, `organization_id`, `is_active`) and the caller's assignment (`staff_user_id`, `branch_id`), all on indexed keys, **from the database**. A **request-scoped** cache (`@RequestScope` bean) avoids repeating the same queries within one request; nothing is cached across requests, so unassigning a branch, deactivating a branch or the organization takes effect on the very next request. ORG_ADMIN skips the assignment query. The service reads the caller from the security context; it never accepts a staff or organization ID as a parameter.
+Implementation (`BranchAccessService`): per request it reads the caller's organization status, the branch (`id`, `organization_id`, `is_active`) and the caller's assignment (`staff_user_id`, `branch_id`), all on indexed keys, **from the database**. A **request-scoped** cache (kept in the current request's attributes) avoids repeating the same queries within one request; nothing is cached across requests, so unassigning a branch, deactivating a branch or the organization takes effect on the very next request. ORG_ADMIN skips the assignment query. The service reads the caller from the security context; it never accepts a staff or organization ID as a parameter.
 
 ### 4.2 `@RequiresBranchPermission`
 
@@ -104,10 +104,20 @@ public PageResponse<InventoryBatchResponse> list(@PathVariable long branchId, �
 
 `hasAuthority` is evaluated first (Spring's `and` short-circuits), matching the check order in section 3.
 
+### 4.2a Enforced before the request body is read (TD-21, implemented in 3.2 slice 3)
+
+Method security runs only after Spring MVC has bound and validated the body. To keep the order of section 3 strict, **`AccessRuleInterceptor`** (`shared.security`, a `HandlerInterceptor`) evaluates the endpoint's access annotation **before argument resolution**:
+
+1. **Authentication:** no authenticated staff → `401`.
+2. **Permission** (`@RequiresPermission` / `@RequiresBranchPermission` / `@RequiresBranchWritePermission`): missing → `403 SHARED_FORBIDDEN`, no branch look-up.
+3. **Branch scope:** the `{branchId}` URI template variable goes to `BranchScopeGuard.checkRead` / `checkWrite` (implemented by `BranchAccessService`): `404` (unknown, another organization, or non-numeric), `403 ORGANIZATION_BRANCH_ACCESS_DENIED`, `403 ORGANIZATION_INACTIVE`, `409 ORGANIZATION_BRANCH_INACTIVE` for writes.
+
+Only then is the body read and validated (`400` with field errors for permitted callers). The `@PreAuthorize` meta-annotations above remain as a **second layer**; both layers share the per-request cache. "Reactivate branch" uses `@RequiresBranchPermission` + `@InactiveBranchAllowed` (the read variant), so both layers allow it on an inactive branch.
+
 ### 4.3 Build rules (ArchUnit)
 
 1. **Every controller method with a `branchId` path variable** carries `@RequiresBranchPermission` or `@RequiresBranchWritePermission`. A forgotten annotation fails the build.
-2. **`POST`/`PUT`/`PATCH`/`DELETE` methods with `branchId` use the write variant**, unless also marked `@InactiveBranchAllowed` (only "reactivate branch").
+2. **`POST`/`PUT`/`PATCH`/`DELETE` methods with `branchId` use the write variant**, or the read variant together with `@InactiveBranchAllowed` (only "reactivate branch"); `@InactiveBranchAllowed` is allowed nowhere else.
 3. Both count as the single access annotation of ADR-042 (exactly one of `@PublicEndpoint`, `@AuthenticatedOnly`, `@RequiresPermission`, `@RequiresBranchPermission`, `@RequiresBranchWritePermission`). A method with either **must** have a parameter named `branchId` (otherwise the SpEL `#branchId` would silently be `null`).
 4. Repositories of `OrganizationOwned` entities expose no `findById`, `findAll`, `existsById`, `deleteById` (section 5).
 

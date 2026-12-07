@@ -6,7 +6,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import com.bakeflow.shared.domain.OrganizationOwned;
 import com.bakeflow.shared.mapping.BakeFlowMapperConfig;
 import com.bakeflow.shared.security.AuthenticatedOnly;
+import com.bakeflow.shared.security.InactiveBranchAllowed;
 import com.bakeflow.shared.security.PublicEndpoint;
+import com.bakeflow.shared.security.RequiresBranchPermission;
+import com.bakeflow.shared.security.RequiresBranchWritePermission;
 import com.bakeflow.shared.security.RequiresPermission;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -14,24 +17,112 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.lang.syntax.elements.GivenMethodsConjunction;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.mapstruct.Mapper;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.data.repository.Repository;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Architecture rules shared by ArchitectureTest and their self-tests. */
 public final class ArchitectureRules {
 
-    private static final List<Class<? extends Annotation>> ACCESS_ANNOTATIONS =
-            List.of(PublicEndpoint.class, AuthenticatedOnly.class, RequiresPermission.class);
+    private static final List<Class<? extends Annotation>> ACCESS_ANNOTATIONS = List.of(
+            PublicEndpoint.class,
+            AuthenticatedOnly.class,
+            RequiresPermission.class,
+            RequiresBranchPermission.class,
+            RequiresBranchWritePermission.class);
+
+    private static final Set<RequestMethod> READ_METHODS =
+            Set.of(RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS);
+
+    /**
+     * ADR-048 rule 1: every endpoint with a {@code branchId} path variable is branch-scoped
+     * ({@code @RequiresBranchPermission} or {@code @RequiresBranchWritePermission}); a plain {@code @RequiresPermission}
+     * would skip the branch check.
+     */
+    public static final ArchRule BRANCH_ID_ENDPOINTS_ARE_BRANCH_SCOPED = endpoints()
+            .should(new ArchCondition<>("be branch-scoped when they have a branchId path variable") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    Method m = method.reflect();
+                    if (hasBranchIdPathVariable(m) && !isBranchScoped(m)) {
+                        events.add(SimpleConditionEvent.violated(
+                                method,
+                                method.getFullName() + " has a branchId path variable but no branch annotation"));
+                    }
+                }
+            })
+            .because("a branchId from the URL must always be checked against the caller's branches (ADR-048)");
+
+    /**
+     * ADR-048 rule 2: writing endpoints with a {@code branchId} use {@code @RequiresBranchWritePermission} (branch must
+     * be active), or {@code @RequiresBranchPermission} together with {@code @InactiveBranchAllowed}.
+     */
+    public static final ArchRule BRANCH_WRITES_USE_THE_WRITE_VARIANT = endpoints()
+            .should(new ArchCondition<>("use the write variant for writes with a branchId") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    Method m = method.reflect();
+                    if (!hasBranchIdPathVariable(m) || !isWrite(m)) {
+                        return;
+                    }
+                    boolean ok = m.isAnnotationPresent(RequiresBranchWritePermission.class)
+                            || (m.isAnnotationPresent(RequiresBranchPermission.class)
+                                    && m.isAnnotationPresent(InactiveBranchAllowed.class));
+                    if (!ok) {
+                        events.add(SimpleConditionEvent.violated(
+                                method,
+                                method.getFullName() + " writes to a branch without @RequiresBranchWritePermission"));
+                    }
+                }
+            })
+            .because("writes to an inactive branch must be rejected with 409 (ADR-048)");
+
+    /**
+     * ADR-048 rule 3: a branch annotation needs a {@code @PathVariable branchId} (the interceptor reads the URI
+     * variable, method security reads {@code #branchId}); without it the check could silently see {@code null}.
+     */
+    public static final ArchRule BRANCH_ANNOTATIONS_HAVE_A_BRANCH_ID = endpoints()
+            .should(new ArchCondition<>("have a branchId path variable when branch-scoped") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    Method m = method.reflect();
+                    if (isBranchScoped(m) && !hasBranchIdPathVariable(m)) {
+                        events.add(SimpleConditionEvent.violated(
+                                method, method.getFullName() + " is branch-scoped but has no @PathVariable branchId"));
+                    }
+                }
+            })
+            .because("the branch check needs the branchId of the request (ADR-048)");
+
+    /** {@code @InactiveBranchAllowed} only makes sense on a writing endpoint with the read variant. */
+    public static final ArchRule INACTIVE_BRANCH_ALLOWED_ONLY_ON_READ_VARIANT_WRITES = endpoints()
+            .should(new ArchCondition<>("use @InactiveBranchAllowed only on writes with @RequiresBranchPermission") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    Method m = method.reflect();
+                    if (m.isAnnotationPresent(InactiveBranchAllowed.class)
+                            && !(isWrite(m) && m.isAnnotationPresent(RequiresBranchPermission.class))) {
+                        events.add(SimpleConditionEvent.violated(
+                                method, method.getFullName() + " misuses @InactiveBranchAllowed"));
+                    }
+                }
+            })
+            .because("the exception is only for writes such as reactivating a branch (ADR-048)");
 
     /**
      * ADR-042: deny by default. Every endpoint method states its access rule with exactly one of
@@ -86,6 +177,45 @@ public final class ArchitectureRules {
             .because("every query of organization-owned data takes the organization ID (ADR-049)");
 
     private ArchitectureRules() {}
+
+    private static GivenMethodsConjunction endpoints() {
+        return methods()
+                .that()
+                .areDeclaredInClassesThat()
+                .areAnnotatedWith(RestController.class)
+                .and()
+                .areMetaAnnotatedWith(RequestMapping.class);
+    }
+
+    static boolean isBranchScoped(Method method) {
+        return method.isAnnotationPresent(RequiresBranchPermission.class)
+                || method.isAnnotationPresent(RequiresBranchWritePermission.class);
+    }
+
+    public static boolean hasBranchIdPathVariable(Method method) {
+        for (Parameter parameter : method.getParameters()) {
+            PathVariable pathVariable = parameter.getAnnotation(PathVariable.class);
+            if (pathVariable == null) {
+                continue;
+            }
+            String name = !pathVariable.value().isEmpty()
+                    ? pathVariable.value()
+                    : !pathVariable.name().isEmpty() ? pathVariable.name() : parameter.getName();
+            if ("branchId".equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Any HTTP method other than GET/HEAD/OPTIONS, or no method restriction at all, counts as a write. */
+    static boolean isWrite(Method method) {
+        RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
+        if (mapping == null || mapping.method().length == 0) {
+            return true;
+        }
+        return Arrays.stream(mapping.method()).anyMatch(m -> !READ_METHODS.contains(m));
+    }
 
     private static ArchCondition<JavaClass> notExposeUnscopedLookupsForOrganizationOwnedEntities() {
         return new ArchCondition<>(
@@ -147,7 +277,8 @@ public final class ArchitectureRules {
 
     private static ArchCondition<JavaMethod> haveExactlyOneAccessAnnotation() {
         return new ArchCondition<>(
-                "be annotated with exactly one of @PublicEndpoint, @AuthenticatedOnly, @RequiresPermission") {
+                "be annotated with exactly one of @PublicEndpoint, @AuthenticatedOnly, @RequiresPermission,"
+                        + " @RequiresBranchPermission, @RequiresBranchWritePermission") {
             @Override
             public void check(JavaMethod method, ConditionEvents events) {
                 long count = ACCESS_ANNOTATIONS.stream()
