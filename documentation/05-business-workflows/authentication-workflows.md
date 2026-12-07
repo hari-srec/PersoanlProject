@@ -36,7 +36,7 @@ sequenceDiagram
     participant DB as MySQL
     U->>B: username "karthik.tn" + password
     B->>A: POST /api/v1/auth/staff/login {username, password}  Origin: http://localhost:5173
-    A->>A: Origin on allow-list? (else 403 AUTH_ORIGIN_NOT_ALLOWED)
+    A->>A: Origin on allow-list? (else 403 AUTH_ORIGIN_REJECTED)
     A->>DB: SELECT staff_user + role WHERE username = 'karthik.tn'
     A->>A: BCrypt check against stored hash (dummy hash if unknown) - always runs
     alt locked, inactive, unknown user or wrong password
@@ -166,7 +166,8 @@ sequenceDiagram
     A-->>C: 401 AUTH_LOGIN_FAILED (same message)
     C->>A: POST /login (even the correct password, while locked)
     A->>A: locked -> BCrypt still runs, result ignored
-    A->>DB: audit LOGIN_FAILED ("Account locked")
+    Note over A,DB: no unlock, counter and locked_until unchanged, no session
+    A->>DB: audit LOGIN_FAILED (reason ACCOUNT_LOCKED)
     A-->>C: 401 AUTH_LOGIN_FAILED (same message)
     Note over C,A: after locked_until passes
     C->>A: POST /login (correct password)

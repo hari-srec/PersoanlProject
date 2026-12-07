@@ -7,7 +7,7 @@
 1. [How to Read This Document](#1-how-to-read-this-document)
 2. [Table Index](#2-table-index)
 3. [Module: audit](#3-module-audit)
-4. [Module: auth (3.1 – designed, not yet implemented)](#4-module-auth-31--designed-not-yet-implemented)
+4. [Module: auth (3.1)](#4-module-auth-31)
 5. [Test-Only Tables](#5-test-only-tables)
 6. [Flyway Migration History](#6-flyway-migration-history)
 
@@ -17,6 +17,7 @@
 
 - Database: MySQL 8.4, InnoDB, `utf8mb4` / `utf8mb4_0900_ai_ci`, server time zone UTC.
 - All timestamps are `DATETIME(6)` holding **UTC**; Java type `Instant`.
+- **Format checks use `REGEXP_LIKE(col, pattern, 'c')`.** Plain `REGEXP` follows the column collation, and `utf8mb4_0900_ai_ci` is case-insensitive, so `^[A-Z]…` would also accept lower case. MySQL reports a violated check as error 3819 (SQL state `HY000`).
 - "Null" column: **N** = `NOT NULL`, **Y** = nullable.
 - Each table section lists columns, constraints, indexes, the owning module, the creating migration, and the requirements it serves.
 - The schema is owned by Flyway; Hibernate only validates it (`ddl-auto=validate`).
@@ -26,12 +27,12 @@
 | Table | Module | Kind | Created by | Requirements |
 |-------|--------|------|------------|--------------|
 | [`audit_log`](#audit_log) | audit | Append-only | `V202612061600__audit_create_audit_log.sql` | BR-15, NFR-29, NFR-30 |
-| [`role`](#role) | auth | Reference | 3.1 (designed) | AS-22 |
-| [`permission`](#permission) | auth | Reference | 3.1 (designed) | AS-22, NFR-15 |
-| [`role_permission`](#role_permission) | auth | Reference | 3.1 (designed) | AS-22 |
-| [`staff_user`](#staff_user) | auth | Mutable | 3.1 (designed) | FR-ADM-13, NFR-13, NFR-19 |
-| [`staff_session`](#staff_session) | auth | Security record | 3.1 (designed) | NFR-14 |
-| [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | 3.1 (designed) | NFR-14 |
+| [`role`](#role) | auth | Reference | `V2026120710xx` (3.1) | AS-22 |
+| [`permission`](#permission) | auth | Reference | `V2026120710xx` (3.1) | AS-22, NFR-15 |
+| [`role_permission`](#role_permission) | auth | Reference | `V2026120710xx` (3.1) | AS-22 |
+| [`staff_user`](#staff_user) | auth | Mutable | `V2026120710xx` (3.1) | FR-ADM-13, NFR-13, NFR-19 |
+| [`staff_session`](#staff_session) | auth | Security record | `V2026120710xx` (3.1) | NFR-14 |
+| [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | `V2026120710xx` (3.1) | NFR-14 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -62,8 +63,8 @@ Append-only record of important business changes: who did what, to which entity,
 | Name | Type | Rule |
 |------|------|------|
 | `pk_audit_log` (MySQL names it `PRIMARY`) | Primary key | `id` |
-| `ck_audit_log_action_format` | Check | `action REGEXP '^[A-Z][A-Z0-9_]*$'` |
-| `ck_audit_log_entity_type_format` | Check | `entity_type REGEXP '^[A-Z][A-Z0-9_]*$'` |
+| `ck_audit_log_action_format` | Check | `REGEXP_LIKE(action, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071070`; the original `REGEXP` followed the case-insensitive collation and accepted lower case) |
+| `ck_audit_log_entity_type_format` | Check | `REGEXP_LIKE(entity_type, '^[A-Z][A-Z0-9_]*$', 'c')` (case-sensitive since `V202612071070`) |
 | `fk_audit_log_organization_id` | Foreign key | **Planned in 3.2** → `organization(id)` |
 | `fk_audit_log_branch_id` | Foreign key | **Planned in 3.2** → `branch(id)` |
 
@@ -100,9 +101,9 @@ Append-only record of important business changes: who did what, to which entity,
 
 ---
 
-## 4. Module: auth (3.1 – designed, not yet implemented)
+## 4. Module: auth (3.1)
 
-> **Status:** DESIGN approved 07-Dec-2026; implementation in progress. Decisions: [ADR-035](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) – [ADR-043](../02-system-design/design-decisions.md#adr-043--audit-records-the-actors-role-explicit-actor-for-authentication-events). Security design: [authentication-and-authorization.md](../06-security/authentication-and-authorization.md).
+> **Status:** Tables implemented in 3.1 slice 2 (07-Dec-2026); the module is still in progress. Decisions: [ADR-035](../02-system-design/design-decisions.md#adr-035--staff-accounts-are-owned-by-the-auth-module) – [ADR-043](../02-system-design/design-decisions.md#adr-043--audit-records-the-actors-role-explicit-actor-for-authentication-events). Security design: [authentication-and-authorization.md](../06-security/authentication-and-authorization.md).
 
 ### 4.1 ER diagram
 
@@ -189,7 +190,7 @@ Fixed staff roles (AS-22). `CUSTOMER` is not a row: customers are a separate pri
 |--------------------|------|
 | `pk_role` | `id` |
 | `uk_role_code` | `code` unique |
-| `ck_role_code_format` | `code REGEXP '^[A-Z][A-Z0-9_]*$'` |
+| `ck_role_code_format` | `REGEXP_LIKE(code, '^[A-Z][A-Z0-9_]*$', 'c')` |
 | `ck_role_scope` | `scope IN ('SYSTEM','ORGANIZATION','BRANCH')` |
 
 Seed (migration): SUPER_ADMIN (SYSTEM, 1), ORG_ADMIN (ORGANIZATION, 2), BRANCH_MANAGER (BRANCH, 3), BRANCH_STAFF (BRANCH, 4).
@@ -209,7 +210,7 @@ Seed (migration): SUPER_ADMIN (SYSTEM, 1), ORG_ADMIN (ORGANIZATION, 2), BRANCH_M
 |--------------------|------|
 | `pk_permission` | `id` |
 | `uk_permission_code` | `code` unique |
-| `ck_permission_code_format` | `code REGEXP '^[A-Z][A-Z0-9_]*$'` |
+| `ck_permission_code_format` | `REGEXP_LIKE(code, '^[A-Z][A-Z0-9_]*$', 'c')` |
 
 Seed in 3.1: `AUTH_PROFILE_VIEW_OWN`, `AUTH_PASSWORD_CHANGE_OWN` ([permission-matrix.md](../06-security/permission-matrix.md)).
 
@@ -259,7 +260,7 @@ A staff account (ADR-009, ADR-035). Owned by the auth module; managed in 3.2 thr
 | `uk_staff_user_username` | `username` unique |
 | `uk_staff_user_email` | `email` unique (several `NULL`s allowed) |
 | `fk_staff_user_role_id` | → `role(id)` |
-| `ck_staff_user_username_format` | `username REGEXP '^[a-z0-9][a-z0-9._-]{2,49}$'` |
+| `ck_staff_user_username_format` | `REGEXP_LIKE(username, '^[a-z0-9][a-z0-9._-]{2,49}$', 'c')` |
 | `ck_staff_user_failed_login_count_non_negative` | `failed_login_count >= 0` |
 | `idx_staff_user_role_id` | `role_id` (foreign-key index) |
 | `idx_staff_user_organization_id` | `organization_id` (future foreign key; staff lists per organization in 3.2) |
@@ -311,7 +312,7 @@ Every refresh token ever issued for a session. Only the hash is stored.
 | `uk_staff_refresh_token_token_hash` | `token_hash` unique: the look-up path on every refresh |
 | `fk_staff_refresh_token_staff_session_id` | → `staff_session(id)` |
 | `idx_staff_refresh_token_staff_session_id` | `staff_session_id` (foreign-key index) |
-| `ck_staff_refresh_token_token_hash_format` | `token_hash REGEXP '^[0-9a-f]{64}$'` |
+| `ck_staff_refresh_token_token_hash_format` | `REGEXP_LIKE(token_hash, '^[0-9a-f]{64}$', 'c')` |
 
 **Notes for the auth tables**
 
@@ -344,5 +345,12 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | Version | File | Module | Description |
 |---------|------|--------|-------------|
 | `202612061600` | `V202612061600__audit_create_audit_log.sql` | audit | Creates `audit_log` (Phase 2) |
-| *(3.1, timestamps set at implementation)* | `V…__audit_add_actor_role.sql` | audit | Adds `actor_role` (designed) |
-| *(3.1)* | `V…__auth_create_role.sql`, `…_create_permission.sql`, `…_create_role_permission.sql`, `…_seed_roles_and_permissions.sql`, `…_create_staff_user.sql`, `…_create_staff_session.sql`, `…_create_staff_refresh_token.sql` | auth | Designed, see [the implementation plan](../09-phase-tracking/plans/3.1-auth-implementation-plan.md) |
+| `202612070130` | `V202612070130__audit_add_actor_role.sql` | audit | Adds `actor_role` (3.1 slice 1) |
+| `202612071000` | `V202612071000__auth_create_role.sql` | auth | Creates `role` |
+| `202612071010` | `V202612071010__auth_create_permission.sql` | auth | Creates `permission` |
+| `202612071020` | `V202612071020__auth_create_role_permission.sql` | auth | Creates `role_permission` |
+| `202612071030` | `V202612071030__auth_seed_roles_and_permissions.sql` | auth | Seeds 4 roles, 2 permissions and their grants |
+| `202612071040` | `V202612071040__auth_create_staff_user.sql` | auth | Creates `staff_user` |
+| `202612071050` | `V202612071050__auth_create_staff_session.sql` | auth | Creates `staff_session` |
+| `202612071060` | `V202612071060__auth_create_staff_refresh_token.sql` | auth | Creates `staff_refresh_token` |
+| `202612071070` | `V202612071070__audit_make_code_checks_case_sensitive.sql` | audit | Makes the `audit_log` format checks case-sensitive (fix forward) |

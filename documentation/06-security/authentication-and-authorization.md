@@ -124,7 +124,7 @@ There is no database query per request. Accepted consequence: a role change or d
 | Endpoint type | Why CSRF is (not) possible | Defence |
 |---------------|----------------------------|---------|
 | Business APIs (bearer token) | A forged cross-site request cannot add the `Authorization` header; the access token is not in a cookie | None needed |
-| `POST /auth/staff/refresh`, `/logout` (cookie) | A cookie could be attached automatically to a cross-site request | (1) `SameSite=Strict`: the browser does not send the cookie cross-site. (2) **Origin allow-list**: the server rejects requests without an allowed `Origin` header (`403 AUTH_ORIGIN_NOT_ALLOWED`) |
+| `POST /auth/staff/refresh`, `/logout` (cookie) | A cookie could be attached automatically to a cross-site request | (1) `SameSite=Strict`: the browser does not send the cookie cross-site. (2) **Origin allow-list**: the server rejects requests without an allowed `Origin` header (`403 AUTH_ORIGIN_REJECTED`, standard error format, `Cache-Control: no-store`) |
 | `POST /auth/staff/login` | Login CSRF (a cross-site form signing the victim into the attacker's account) and scripted logins from other sites | **Origin allow-list** (requests without `Origin` are rejected); the cookie set by a cross-site response would anyway be `SameSite=Strict` |
 | `POST /auth/staff/me/password` | Requires the bearer token | None needed |
 
@@ -157,7 +157,7 @@ Spring Security's `csrf()` stays disabled, and this is now a documented decision
 | Lock duration | **15 minutes**, automatic unlock | ADR-040 |
 | What counts | Wrong password at login; wrong current password at `POST /me/password` | ADR-040 |
 | What does not count | Unknown usernames (no account to lock) | – |
-| Locked response | The same `401 AUTH_LOGIN_FAILED` as every other failure; the password is still checked (for equal timing) but the result is ignored | OQ-33 = No |
+| Locked response | The same `401 AUTH_LOGIN_FAILED` as every other failure, **even with the correct password**. The password is still checked (for equal timing) but the result is ignored: the account stays locked, the failure counter and `locked_until` are **not** reset, and the audit reason is `ACCOUNT_LOCKED` | OQ-33 = No |
 | Lock caused by change-password failures | Also revokes all the user's sessions (only a token holder can reach that endpoint) | ADR-040 |
 | Reset | Successful login, or the window expiring | – |
 | Audit | `LOGIN_FAILED` for every failure; `ACCOUNT_LOCKED` when the lock starts | NFR-29 |
@@ -294,7 +294,7 @@ Typed `@ConfigurationProperties` record `AuthProperties` (prefix `bakeflow.auth`
 | **Stolen access token** | Read by injected script from memory | 15-minute lifetime; not stored persistently; `sid` and `jti` in logs for investigation | Usable until it expires; logout cannot revoke it (no per-request check, by design) |
 | **XSS** | Injected script in a product name | React escapes output; no `dangerouslySetInnerHTML`; refresh token unreachable from JS; Content-Security-Policy added in Phase 5 | While a script runs it can call APIs as the user; this is limited by token lifetime and is why XSS prevention stays essential |
 | **CSRF** | A malicious site posts to `/refresh` | SameSite=Strict + Origin allow-list; bearer tokens for everything else; CORS closed (ADR-038) | Very low |
-| **Brute force / password guessing** | Script tries common passwords | Lockout 5/15 min; BCrypt cost 12; common-password list; 12-character minimum | Slow distributed guessing across many usernames (password spraying) is limited only by the common-list rule until Phase 4 rate limiting (TD-15) |
+| **Brute force / password guessing** | Script tries common passwords | Lockout 5/15 min; BCrypt cost 12; common-password list; 12-character minimum | Slow distributed guessing across many usernames (password spraying) is limited only by the common-list rule until Phase 4 rate limiting (TD-16) |
 | **Lockout abuse (denial of service)** | Attacker repeatedly locks the manager's account | Auto-unlock after 15 min; login-path locks do not end existing sessions; audit trail; admin unlock in 3.2 | The locked person sees only the generic message |
 | **False reuse detection** | Two tabs refresh at once, or a refresh response is lost on shop Wi-Fi | Web Locks serialise refreshes per browser; the server locks the token row | A lost response still ends the session (re-login, audited). **Fallback if this happens too often:** a ~10-second grace window in which the just-rotated token gets `401` without revoking the session (ADR-037) |
 | **Stale role after a change** (3.2) | A demoted manager keeps manager rights | Role change and deactivation revoke all sessions immediately (rule for 3.2) | The current access token lasts at most 15 minutes (OQ-36) |
@@ -307,7 +307,7 @@ Typed `@ConfigurationProperties` record `AuthProperties` (prefix `bakeflow.auth`
 | **Privilege escalation via token** | Edit the `role` claim | Signature check; permissions resolved server-side | – |
 | **Customer token on staff endpoints** (3.9) | Customer calls a staff API | `pt` claim validated; separate endpoints and cookie (ADR-009) | – |
 | **Session fixation** | Attacker plants a refresh cookie | Login always creates a new session and token; the server never accepts client-chosen tokens | – |
-| **Audit flooding** | Mass failed logins fill `audit_log` | Accepted for now | Phase 4 rate limiting (TD-15) |
+| **Audit flooding** | Mass failed logins fill `audit_log` | Accepted for now | Phase 4 rate limiting (TD-16) |
 
 ---
 
@@ -321,7 +321,8 @@ Typed `@ConfigurationProperties` record `AuthProperties` (prefix `bakeflow.auth`
 | TD-10 `@NullMarked` | **Resolved**: added to every package, warnings fixed (slice 1) |
 | TD-12 actor role in audit | **Resolved**: `audit_log.actor_role` |
 | TD-14 (new) | Expired sessions and refresh tokens are not yet cleaned up; job in 3.6 with ShedLock |
-| TD-15 (new) | No IP or global rate limiting: password spraying and audit flooding are possible; Phase 4 (Redis) |
-| TD-16 (new) | No admin unlock or session list until staff management in 3.2 |
+| TD-15 (recorded 07-Dec-2026) | No nullness checker (NullAway): `@NullMarked`/`@Nullable` are documentation and IDE hints only; revisit in Phase 4 |
+| TD-16 (new) | No IP or global rate limiting: password spraying and audit flooding are possible; Phase 4 (Redis) |
+| TD-17 (new) | No admin unlock or session list until staff management in 3.2 |
 
 **Rule recorded for 3.2:** deactivating a staff user or changing their role revokes all their sessions immediately (`ACCOUNT_DEACTIVATED` / `ROLE_CHANGED`).

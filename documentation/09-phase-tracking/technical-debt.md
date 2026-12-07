@@ -1,6 +1,6 @@
 # BakeFlow – Technical Debt Register
 
-> **Step:** 1.1 (file), entries from Phase 2 · **Last updated:** 07-Dec-2026 (end of Phase 2) · **Open entries:** 14 (6 planned for 3.1)
+> **Step:** 1.1 (file), entries from Phase 2 · **Last updated:** 07-Dec-2026 (end of Phase 2) · **Open entries:** 15 (6 planned for 3.1)
 
 ## What this file is for
 
@@ -42,6 +42,7 @@ IDs use the pattern `TD-01`, `TD-02`, … and are never reused. Status values: `
 | TD-12 | 07-Dec-2026 | audit | **NFR-29 asks for the actor's role** (who = user ID and role); the actor key `STAFF:<id>` holds no role | Roles do not exist before 3.1 | Audit entries would not show the role a user had at the time | Decide in the 3.1 design step (for example an `actor_role` column added by migration) | Planned (3.1 design) |
 | TD-13 | 07-Dec-2026 | build | **MapStruct compatibility only partly verified**: the processor is configured and builds on Spring Boot 4.1.3, but no mapper exists yet (the compiler warns that the MapStruct options are unused) | Writing a mapper without a real use case would be dead code | A Boot 4 incompatibility could appear in the first module | First mapper in 3.2 completes the check; fallback is hand-written mappers (ADR-022) | Planned (3.1 design) |
 | TD-14 | 07-Dec-2026 | auth | **Expired staff sessions and refresh tokens are never purged** (about 2,400 token rows per day at MVP volume) | A safe scheduled job needs ShedLock (ADR-025), which arrives in 3.6 | The tables grow; look-ups stay fast through the unique hash index, but storage and backups grow | Scheduled purge job with ShedLock in **3.6**: delete sessions (and their tokens) 30 days after expiry or revocation | Open |
+| TD-15 | 07-Dec-2026 | all (backend) | **No nullness checker**: `@NullMarked` and `@Nullable` (TD-10) are not enforced at compile time (no NullAway / Error Prone), so they act as documentation and IDE hints only | Adding Error Prone and NullAway changes the compiler set-up and needs a clean-up pass; not needed for 3.1 | A null-related bug can still compile | Evaluate NullAway (with Error Prone) in **Phase 4** | Open |
 
 ## Related documents
 

@@ -49,7 +49,7 @@ Set-Cookie: bakeflow_staff_refresh=Q2hvY29sYXRlUGFzdHJ5LTQyLWZha2UtZXhhbXBsZQ; P
 | `Secure` | yes; `dev` profile: no | HTTPS only. Some browsers reject `Secure` on `http://localhost` |
 | `SameSite` | `Strict` | Never sent on cross-site requests (CSRF, ADR-038) |
 
-**Origin check.** `login`, `refresh` and `logout` require an `Origin` header that is on the allow-list; requests **without** `Origin` are rejected (`bakeflow.auth.allowed-origins`, for example `http://localhost:5173` in development). Browsers send it automatically. Non-browser clients must add it, for example `curl -H 'Origin: http://localhost:5173'`.
+**Origin check.** `login`, `refresh` and `logout` require an `Origin` header that is on the allow-list; requests **without** `Origin` are rejected with `403 AUTH_ORIGIN_REJECTED` in the standard error format, with `Cache-Control: no-store` (`bakeflow.auth.allowed-origins`, for example `http://localhost:5173` in development). Browsers send it automatically. Non-browser clients must add it, for example `curl -H 'Origin: http://localhost:5173'`.
 
 **Caching.** Responses from login, refresh, logout, `/me` and password change (including errors) carry `Cache-Control: no-store`.
 
@@ -138,18 +138,20 @@ Content-Type: application/json
 | `400` | `SHARED_VALIDATION_FAILED` | Missing or too-long field | `errors` per field |
 | `400` | `SHARED_MALFORMED_REQUEST` | Body is not JSON | – |
 | `401` | `AUTH_LOGIN_FAILED` | **Any** failure: unknown username, wrong password, locked account or inactive account. Identical status, code, message and similar timing; the real reason goes only to the audit log | `detail`: `Invalid username or password, or the account is temporarily locked. Try again later or contact your manager.` |
-| `403` | `AUTH_ORIGIN_NOT_ALLOWED` | `Origin` missing or not on the allow-list | – |
+| `403` | `AUTH_ORIGIN_REJECTED` | `Origin` missing or not on the allow-list | – |
+
+**Audit reason.** Every `LOGIN_FAILED` entry has `reason` in its after-snapshot and the summary: `UNKNOWN_USERNAME`, `WRONG_PASSWORD`, `ACCOUNT_LOCKED` or `ACCOUNT_INACTIVE`. This is the only place the real reason appears.
 
 **Side effects**
 
 | Outcome | Database | Audit (`action`, actor) |
 |---------|----------|-------------------------|
 | Success | New `staff_session` and `staff_refresh_token`; `failed_login_count = 0`, `locked_until = NULL`, `last_login_at = now` | `LOGIN_SUCCEEDED`, actor `STAFF:<id>` with role; after snapshot `{ "sessionId": 345 }` |
-| Wrong password | `failed_login_count + 1` (restarts at 1 if the last failure is older than 15 min) | `LOGIN_FAILED`, actor `ANONYMOUS`, entity `STAFF_USER/<id>`, snapshot `{ "failedLoginCount": 3 }` |
+| Wrong password | `failed_login_count + 1` (restarts at 1 if the last failure is older than 15 min) | `LOGIN_FAILED`, actor `ANONYMOUS`, entity `STAFF_USER/<id>`, snapshot `{ "reason": "WRONG_PASSWORD", "failedLoginCount": 3 }` |
 | 5th failure in the window | Also `locked_until = now + 15 min` | `LOGIN_FAILED` **and** `ACCOUNT_LOCKED` (snapshot `{ "lockedUntil": "…Z" }`) |
-| Unknown username | – | `LOGIN_FAILED`, actor `ANONYMOUS`, entity ID `NULL`, summary `Unknown username`. **The typed username is not stored** |
-| Inactive account | – | `LOGIN_FAILED`, summary `Inactive account` |
-| Locked account | Counters unchanged (the password is still checked for timing, result ignored) | `LOGIN_FAILED`, summary `Account locked` |
+| Unknown username | – | `LOGIN_FAILED`, actor `ANONYMOUS`, entity ID `NULL`, reason `UNKNOWN_USERNAME`. **The typed username is not stored** |
+| Inactive account | – | `LOGIN_FAILED`, reason `ACCOUNT_INACTIVE` |
+| Locked account (**even with the correct password**) | **Nothing changes**: the account stays locked, `failed_login_count` and `locked_until` are not reset, no session is created. The password is still checked for timing; the result is ignored | `LOGIN_FAILED` with reason `ACCOUNT_LOCKED` |
 
 ---
 
@@ -173,7 +175,7 @@ No body.
 |--------|------|------|----------------|
 | `200` | – | Token valid, unused, session active and not expired, account active | `AuthTokenResponse` (same session, new access token); `Set-Cookie` with the **new** refresh token; `Max-Age` = remaining session time |
 | `401` | `AUTH_REFRESH_TOKEN_INVALID` | Cookie missing, unknown, expired, session revoked or expired, account inactive, **or the token was already used (reuse)** | `detail`: `Your session has ended. Please sign in again.`; `Set-Cookie` clearing the cookie (`Max-Age=0`) |
-| `403` | `AUTH_ORIGIN_NOT_ALLOWED` | `Origin` missing or not on the allow-list | Cookie not touched |
+| `403` | `AUTH_ORIGIN_REJECTED` | `Origin` missing or not on the allow-list | Cookie not touched |
 
 **Side effects**
 
@@ -203,7 +205,7 @@ Cookie: bakeflow_staff_refresh=Q2hvY29sYXRlUGFzdHJ5LTQyLWZha2UtZXhhbXBsZQ
 | Status | Code | When | Body / headers |
 |--------|------|------|----------------|
 | `204` | – | Always when `Origin` is allowed, even if the cookie is missing, invalid or already revoked (logout is idempotent) | `Set-Cookie: bakeflow_staff_refresh=; Path=/api/v1/auth/staff; Max-Age=0; HttpOnly; Secure; SameSite=Strict` |
-| `403` | `AUTH_ORIGIN_NOT_ALLOWED` | `Origin` missing or not allowed | – |
+| `403` | `AUTH_ORIGIN_REJECTED` | `Origin` missing or not allowed | – |
 
 **Side effects:** if the cookie belongs to an active session, the session is revoked with `LOGOUT` and audited as `LOGOUT` (actor `STAFF:<id>`, entity `STAFF_SESSION/<id>`). The access token stays technically valid until it expires (at most 15 minutes); the frontend discards it immediately.
 
@@ -270,7 +272,7 @@ Defined in `com.bakeflow.auth.domain.AuthErrorCode`.
 |--------|--------|---------|------------------|
 | `AUTH_LOGIN_FAILED` | 401 | Login failed | `Invalid username or password, or the account is temporarily locked. Try again later or contact your manager.` |
 | `AUTH_REFRESH_TOKEN_INVALID` | 401 | Session ended | `Your session has ended. Please sign in again.` |
-| `AUTH_ORIGIN_NOT_ALLOWED` | 403 | Origin not allowed | `This request must come from the BakeFlow application.` |
+| `AUTH_ORIGIN_REJECTED` | 403 | Origin rejected | `This request must come from the BakeFlow application.` (standard Problem Details body, `Cache-Control: no-store`) |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Password change required | `You must change your password before continuing.` |
 | `AUTH_PASSWORD_POLICY_VIOLATION` | 400 | Password does not meet the policy | `The new password does not meet the password rules.` (rules in `errors`) |
 | `AUTH_CURRENT_PASSWORD_INCORRECT` | 422 | Current password incorrect | `The current password is incorrect, or the account is temporarily locked.` |

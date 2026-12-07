@@ -551,7 +551,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:**
   - Spring's CSRF token mechanism stays **disabled** for the whole API.
   - The refresh cookie is `HttpOnly`, `Secure` (configurable off only in the `dev` profile), **`SameSite=Strict`**, and `Path=/api/v1/auth/staff`, so it is sent only to the staff refresh and logout endpoints.
-  - **Login, refresh and logout** require an **`Origin` header that matches a configured allow-list** (`bakeflow.auth.allowed-origins`). A missing or foreign `Origin` returns `403 AUTH_ORIGIN_NOT_ALLOWED`. Applying it to login also blocks login CSRF and scripted logins from other sites.
+  - **Login, refresh and logout** require an **`Origin` header that matches a configured allow-list** (`bakeflow.auth.allowed-origins`). A missing or foreign `Origin` returns `403 AUTH_ORIGIN_REJECTED`. Applying it to login also blocks login CSRF and scripted logins from other sites.
   - CORS stays closed (ADR-024), so foreign pages cannot read responses or send custom headers.
 - **Alternatives considered:** *Spring's double-submit CSRF token* (works, but adds a token round-trip to every SPA start-up for two endpoints that SameSite and Origin already protect); *a custom header such as `X-Requested-With`* (equivalent protection, but less explicit than an allow-list); *SameSite only* (one layer; older browsers and some edge cases do not honour it).
 - **Consequences:** ✅ Two independent defences on the only cookie-authenticated endpoints; no CSRF token plumbing in the SPA. ⚠️ Non-browser clients (curl, Bruno) must send an allowed `Origin` header to log in, refresh or log out. ⚠️ The allow-list must be set per environment.
@@ -626,7 +626,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - JPA auditing (`created_by`/`updated_by`) uses the same provider. The logging context (MDC) gains `staffId`.
   - Failed logins for **unknown usernames** are audited without storing the typed username, because people sometimes type their password into the username field.
 - **Alternatives considered:** *a role column taken from the current role at viewing time* (wrong after role changes); *encoding the role in the actor key* (`STAFF:12:BRANCH_MANAGER` breaks the key format used in every table); *not auditing failed logins* (loses brute-force evidence).
-- **Consequences:** ✅ Meets NFR-29 for user actions. ✅ Rows written before 3.1 keep `actor_role = NULL`. ⚠️ Failed logins can be used to flood `audit_log` until rate limiting arrives in Phase 4 (TD-15).
+- **Consequences:** ✅ Meets NFR-29 for user actions. ✅ Rows written before 3.1 keep `actor_role = NULL`. ⚠️ Failed logins can be used to flood `audit_log` until rate limiting arrives in Phase 4 (TD-16).
 
 ---
 

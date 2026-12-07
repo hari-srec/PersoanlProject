@@ -1,0 +1,34 @@
+package com.bakeflow.auth.infrastructure.persistence;
+
+import com.bakeflow.auth.domain.SessionRevocationReason;
+import com.bakeflow.auth.domain.StaffSession;
+import java.time.Instant;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/** Staff sessions (refresh token families). */
+public interface StaffSessionRepository extends Repository<StaffSession, Long> {
+
+    StaffSession save(StaffSession session);
+
+    Optional<StaffSession> findById(Long id);
+
+    /**
+     * Revokes every not-yet-revoked session of a staff user (password change, lock on change-password, and in 3.2
+     * deactivation and role change). Returns the number of sessions revoked.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update StaffSession s set s.revokedAt = :now, s.revokedReason = :reason"
+            + " where s.staffUser.id = :staffUserId and s.revokedAt is null")
+    int revokeAllActive(
+            @Param("staffUserId") long staffUserId,
+            @Param("reason") SessionRevocationReason reason,
+            @Param("now") Instant now);
+
+    @Query("select count(s) from StaffSession s where s.staffUser.id = :staffUserId and s.revokedAt is null"
+            + " and s.expiresAt > :now")
+    long countActive(@Param("staffUserId") long staffUserId, @Param("now") Instant now);
+}
