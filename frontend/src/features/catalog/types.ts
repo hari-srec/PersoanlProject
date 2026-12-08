@@ -115,6 +115,7 @@ export interface BranchCatalogItem {
   categoryId: number;
   categoryName: string;
   foodType: FoodType;
+  defaultShelfLifeHours: number;
   currentPrice: string | null;
   sellable: boolean;
   availablePos: boolean;

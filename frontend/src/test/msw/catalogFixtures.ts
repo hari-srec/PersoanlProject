@@ -110,6 +110,7 @@ export function catalogItem(overrides: Partial<BranchCatalogItem> = {}): BranchC
     categoryId: 1,
     categoryName: 'Cakes',
     foodType: 'EGG',
+    defaultShelfLifeHours: 48,
     currentPrice: '450.00',
     sellable: true,
     availablePos: false,

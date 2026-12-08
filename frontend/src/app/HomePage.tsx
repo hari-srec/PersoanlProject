@@ -27,6 +27,13 @@ export function HomePage() {
           </Link>
         </div>
       )}
+      {session?.user.permissions.includes('INVENTORY_BATCH_VIEW') && branch && (
+        <div>
+          <Link to="/branch/stock" className="text-crust-600 font-medium hover:underline">
+            Stock
+          </Link>
+        </div>
+      )}
       {hasAny(session?.user.permissions, ADMIN_PERMISSIONS) && (
         <Link to="/admin" className="text-crust-600 font-medium hover:underline">
           Administration
