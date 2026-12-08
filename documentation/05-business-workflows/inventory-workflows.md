@@ -1,4 +1,4 @@
-# BakeFlow – Inventory Workflows (3.4 + 3.5)
+# BakeFlow – Inventory Workflows (3.4 – 3.6)
 
 > **Status:** Implemented 08-Dec-2026 · **API:** [inventory-api.md](../04-api-documentation/inventory-api.md) · **Decisions:** ADR-062 – 065
 
@@ -61,3 +61,32 @@ stateDiagram-v2
 ## 5. Ledger Reconciliation (NFR-22)
 
 For every batch: `SUM(<column>_delta)` over its movements equals the batch's quantity column, for all seven columns; the latest movement's `available_after`/`reserved_after` equal the current values. Checked after every inventory integration test and by a randomised test; a scheduled production check is SG-12 (pending owner review).
+
+## 6. Stock Adjustment (3.6, ADR-066)
+
+```mermaid
+stateDiagram-v2
+    [*] --> APPLIED: within thresholds (≤ 5 units and ≤ ₹500 at standard cost)
+    [*] --> PENDING: above a threshold, or no standard cost
+    PENDING --> APPLIED: approve (manager of the branch or ORG_ADMIN, not the creator)<br/>stock re-checked under lock
+    PENDING --> REJECTED: reject with comment
+    PENDING --> CANCELLED: creator cancels
+    PENDING --> EXPIRED: job after 48 h
+    APPLIED --> [*]
+```
+
+## 7. Expiry (3.6, ADR-067)
+
+1. Every 5 minutes the expiry job marks `ACTIVE` batches past `expires_at` as `EXPIRED` (status only).
+2. Alerts show "expired, not written off" until someone writes them off.
+3. Staff select expired batches and confirm: each batch's available units move to wasted (`EXPIRY_WRITE_OFF`), one `expiry_write_off` record per batch. Reserved units follow once their reservation is released.
+4. A manager can block a suspicious batch at any time; blocked stock is never sold and shows in alerts.
+
+## 8. Scheduled Jobs (ADR-069)
+
+| Job | Every | Effect |
+|-----|-------|--------|
+| Reservation release | 1 min | Expired reservations released |
+| Batch expiry | 5 min | Expired batches marked `EXPIRED` |
+| Adjustment expiry | 15 min | Adjustments pending 48 h marked `EXPIRED` |
+| Session purge | daily 03:30 IST | Sessions and tokens ended 30+ days ago deleted |

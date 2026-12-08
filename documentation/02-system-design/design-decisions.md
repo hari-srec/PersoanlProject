@@ -71,6 +71,10 @@
 64. [ADR-063 – Stock movement ledger: one row per batch change with all deltas](#adr-063--stock-movement-ledger-one-row-per-batch-change-with-all-deltas)
 65. [ADR-064 – Batch lock order by primary key, and deadlock retry at the outermost boundary](#adr-064--batch-lock-order-by-primary-key-and-deadlock-retry-at-the-outermost-boundary)
 66. [ADR-065 – InventoryApi: allocation, idempotency per reference, reservations](#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations)
+67. [ADR-066 – Stock adjustments: reasons, approval thresholds, confidential value](#adr-066--stock-adjustments-reasons-approval-thresholds-confidential-value)
+68. [ADR-067 – Expiry handling: status job, write-off records, batch block](#adr-067--expiry-handling-status-job-write-off-records-batch-block)
+69. [ADR-068 – Inventory alerts computed on read](#adr-068--inventory-alerts-computed-on-read)
+70. [ADR-069 – Scheduled jobs and housekeeping](#adr-069--scheduled-jobs-and-housekeeping)
 56. [How to Add a New ADR](#how-to-add-a-new-adr)
 
 ---
@@ -154,6 +158,10 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-063 | Stock movement ledger: one row per batch change with all deltas | Accepted (3.4 design) | BR-08, NFR-22, NFR-30 | see ADR |
 | ADR-064 | Batch lock order by primary key, and deadlock retry at the outermost boundary | Accepted (3.5 design, owner revision) | BR-04, BR-05, BR-13, NFR-27, AS-27 | see ADR |
 | ADR-065 | InventoryApi: allocation, idempotency per reference, reservations | Accepted (3.5 design) | BR-09, BR-10, ADR-011, OQ-58 | see ADR |
+| ADR-066 | Stock adjustments: reasons, approval thresholds, confidential value | Accepted (3.6 design) | FR-BR-11, AS-54, OQ-61, 62, 66, 68 | see ADR |
+| ADR-067 | Expiry handling: status job, write-off records, batch block | Accepted (3.6 design) | FR-BR-13, FR-BR-34, BR-05, OQ-64, 67 | see ADR |
+| ADR-068 | Inventory alerts computed on read | Accepted (3.6 design) | FR-BR-12, FR-BR-14, OQ-63 | see ADR |
+| ADR-069 | Scheduled jobs and housekeeping | Accepted (3.6 design) | NFR-07, NFR-35, TD-14, OQ-65 | see ADR |
 
 ---
 
@@ -898,6 +906,49 @@ Where the architect has a concern about an accepted decision, it is written unde
      - **Expired reservations are released by a job** every minute (NFR-07), each in its own transaction, as actor `SYSTEM` with reason `EXPIRED`. It is switched off in tests (`bakeflow.jobs.enabled=false`) and tested by calling it directly.
   6. Callers (3.8, 3.10) check sellability and pricing through `CatalogApi` before allocating; inventory decides only stock and expiry.
 - **Consequences:** ✅ Retries never double-allocate; reservations never strand stock for more than about a minute after expiry. ⚠️ `INSERT IGNORE` hides other errors on that one statement; the header insert therefore validates every column first, and foreign keys are checked by explicit look-ups before it.
+
+## ADR-066 – Stock adjustments: reasons, approval thresholds, confidential value
+
+- **Status:** Accepted (3.6 design, fast mode; owner decisions OQ-61, OQ-62, OQ-66, OQ-68)
+- **Context:** FR-BR-11, AS-54, OQ-13/OQ-23: corrections of a batch's quantity, with approval above 5 units or ₹500 at standard cost; no self-approval; every adjustment audited. Standard costs are confidential (ADR-057). Damage and spoilage are wastage (3.13), never adjustments (BR).
+- **Decision:**
+  1. One `stock_adjustment` row per request: batch, direction `INCREASE`/`DECREASE`, quantity 1 – 10,000, reason, mandatory comment (3 – 500 characters). **Reasons (OQ-61):** `COUNT_CORRECTION` (±), `FOUND_STOCK` (+ only), `RECEIPT_CORRECTION` (±), `QUALITY_HOLD` (− only), `OTHER` (±). A database CHECK ties reason and direction.
+  2. **Approval needed** when quantity **>** `adjustment_approval_qty_threshold` **or** value **>** `adjustment_approval_value_threshold`, where value = quantity × standard unit cost in force at request time (`CatalogApi.standardCostAt`, `BigDecimal`, 2 decimals). **No standard cost → approval always needed (OQ-66).** Boundaries: 5 units and exactly ₹500.00 apply immediately; 6 units or ₹500.01 wait.
+  3. **Statuses:** `APPLIED` (immediately or after approval), `PENDING`, `REJECTED`, `CANCELLED` (by the creator while pending), `EXPIRED` (pending for **48 hours**, OQ-62; a job marks it). Approvers: BRANCH_MANAGER of the branch and ORG_ADMIN (`INVENTORY_ADJUSTMENT_APPROVE`), **never the creator** (`403 INVENTORY_SELF_APPROVAL`). Rejection needs a comment.
+  4. **Only unexpired batches** can be adjusted (OQ-68, `409 INVENTORY_BATCH_EXPIRED`); expired stock leaves only through the expiry write-off (ADR-067). Blocked batches may be adjusted (counting is still possible).
+  5. **Applying** (immediately or at approval) follows ADR-064: the adjustment row is locked first (approval), then the batch by primary key; quantities are re-validated under the lock: a decrease larger than the current available quantity → `409 INVENTORY_ADJUSTMENT_EXCEEDS_STOCK` ("Only N units are available now"), nothing changes. One `ADJUSTMENT_IN`/`ADJUSTMENT_OUT` ledger row with reference `STOCK_ADJUSTMENT`/`<id>`. Runs through `TransactionRetry`. Allocation never locks adjustment rows, so the order adjustment → batch cannot form a cycle with allocation's batch-only locks.
+  6. **Confidentiality:** the stored `unit_cost` and `value_at_cost` and the approval reason (`QUANTITY`, `VALUE`, `NO_COST`; the last two reveal cost information) appear in responses **only for callers with `CATALOG_COST_VIEW`**; everyone else sees `requiresApproval` only. Audit snapshots contain quantities, reason and status, never cost or value.
+  7. Audit actions: `STOCK_ADJUSTMENT_APPLIED`, `STOCK_ADJUSTMENT_REQUESTED`, `STOCK_ADJUSTMENT_APPROVED`, `STOCK_ADJUSTMENT_REJECTED`, `STOCK_ADJUSTMENT_CANCELLED`, `STOCK_ADJUSTMENT_EXPIRED`.
+- **Consequences:** ✅ Small corrections are instant, large ones need a second person, and nobody learns costs from the screen. ⚠️ A pending decrease does not hold stock; approval re-checks it.
+
+## ADR-067 – Expiry handling: status job, write-off records, batch block
+
+- **Status:** Accepted (3.6 design, fast mode; owner decisions OQ-64, OQ-67)
+- **Decision:**
+  1. **Expiry status job** every 5 minutes (AS-28, NFR-07) under ShedLock: reads IDs of `ACTIVE` batches with `expires_at <= now` (no lock), then, in chunks of 100 per transaction (with `TransactionRetry`), locks each by primary key in ascending ID order and sets `EXPIRED` if still `ACTIVE` and expired. No ledger row (no quantity changes), no audit row (system status). Idempotent; never touches unexpired, blocked or depleted batches. Allocation never relied on it (ADR-013).
+  2. **Expiry write-off** (`POST …/inventory/expiry-write-offs` with the selected batch IDs): for each batch, under the ADR-064 lock order, re-checks `expires_at <= now` and `qty_available > 0` (else `409 INVENTORY_BATCH_NOT_EXPIRED` / nothing to write off), then moves **all available units** to wasted with one `EXPIRY_WRITE_OFF` ledger row. Each written-off batch gets an insert-only **`expiry_write_off`** row (organization, branch, batch, variant, quantity, actor, time); the ledger row references it (`EXPIRY_WRITE_OFF`/`<id>`). Module 3.13 will attach reasons and cost reporting by referencing these rows, without changing them or the ledger. Reserved units of an expired batch stay reserved until released (job or order flow); after release they are available and the next write-off covers them, so stock released from reservations is never stranded (3.5 note). **Who:** BRANCH_STAFF, BRANCH_MANAGER, ORG_ADMIN (`INVENTORY_EXPIRY_WRITE_OFF`, OQ-64). Audit `EXPIRED_STOCK_WRITTEN_OFF` (batch, quantity; no value). A batch emptied this way becomes `DEPLETED`.
+  3. **Block / unblock** (FR-BR-34, OQ-67): BRANCH_MANAGER and ORG_ADMIN (`INVENTORY_BATCH_BLOCK`), with a mandatory reason, audited (`BATCH_BLOCKED`, `BATCH_UNBLOCKED`). Blocking needs a batch with stock; `BLOCKED` batches are never allocated (ADR-064 filter), a reservation on a blocked batch cannot be consumed (`409 INVENTORY_BATCH_BLOCKED`) but can be released; unblocking returns `ACTIVE` (or `DEPLETED` if empty). The expiry job leaves blocked batches alone; expired blocked stock is still written off by the write-off.
+- **Consequences:** ✅ Stored status follows reality within 5 minutes; write-offs are explicit, attributable and ready for wastage reporting. ⚠️ Write-off is manual: stock stays "expired, not written off" (and alerted) until someone records it.
+
+## ADR-068 – Inventory alerts computed on read
+
+- **Status:** Accepted (3.6 design, fast mode; owner decision OQ-63)
+- **Decision:** `GET …/inventory/alerts` computes, from current data: **near-expiry** batches (unexpired, with stock, expiring within `organization_setting.near_expiry_hours`, new setting, **default 4**, range 1 – 72), **expired, not written off** (with stock, `expires_at <= now`), **low stock** (variants switched on at the branch with a low-stock threshold > 0 whose sellable quantity is below it; variants without any batch included), **blocked** batches with stock, and **pending adjustments** (all of the branch for approvers, own for others). `GET …/inventory/alerts/summary` returns only counts for the header badge (polled every 60 seconds by the UI). Nothing is stored; persisted notifications come in 3.15. No cost or value in any alert.
+- **Consequences:** ✅ Always correct, no extra tables or jobs. ⚠️ A few small queries per poll per open screen (fine at AS-30 volumes).
+
+## ADR-069 – Scheduled jobs and housekeeping
+
+- **Status:** Accepted (3.6 design, fast mode; owner decision OQ-65); details ADR-025
+- **Decision:** every job is a `@Scheduled` method under `@SchedulerLock`, idempotent, running as actor `SYSTEM`, and delegating to an application service that tests call directly:
+
+| Job (lock name) | Schedule | lockAtMostFor / lockAtLeastFor | Work |
+|-----------------|----------|-------------------------------|------|
+| `inventory.reservation-release` | every 1 min | 5 min / 10 s | Release expired reservations (ADR-065) |
+| `inventory.batch-expiry` | every 5 min | 10 min / 30 s | Mark expired batches (ADR-067) |
+| `inventory.adjustment-expiry` | every 15 min | 10 min / 30 s | Expire adjustments pending for 48 h (ADR-066) |
+| `auth.session-purge` | daily 03:30 IST | 30 min / 1 min | Delete staff sessions and their refresh tokens **30 days** after expiry or revocation (OQ-65, TD-14), in chunks of 500 |
+
+- **Consequences:** ✅ Safe with several instances; personal session data (IP, browser) is not kept longer than 30 days after a session ends.
 
 ---
 

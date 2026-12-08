@@ -57,6 +57,8 @@
 | [`stock_allocation`](#stock_allocation) | inventory | Mutable (status) | 3.5 | BR-04, BR-09, BR-10, ADR-011 |
 | [`stock_allocation_item`](#stock_allocation_item) | inventory | Insert-only | 3.5 | OQ-15, AS-56 |
 | [`shedlock`](#shedlock) | shared | Technical (job locks) | `V202612081200` | ADR-025, NFR-35 |
+| [`stock_adjustment`](#stock_adjustment) | inventory | Mutable (status) | `V202612081210` | FR-BR-11, AS-54 |
+| [`expiry_write_off`](#expiry_write_off) | inventory | Insert-only | 3.6 | FR-BR-13, BR-05 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -468,6 +470,7 @@ Exactly one row per organization, created with it (ADR-044). Read by later modul
 | `online_sale_cutoff_minutes` | `INT` | N | `120` | A batch is not offered online if it expires within this many minutes (AS-27). Used from 3.9 |
 | `no_show_refund_policy` | `VARCHAR(30)` | N | `'FULL_REFUND'` | `FULL_REFUND`, `PARTIAL_REFUND` or `NO_REFUND` (AS-32, OQ-04; MVP default full refund). Used from 3.11 |
 | `no_show_refund_percent` | `DECIMAL(5,2)` | Y | – | Percentage refunded; **required for and only for** `PARTIAL_REFUND` |
+| `near_expiry_hours` | `INT` | N | `4` | Batches expiring within this many hours are "near expiry" in alerts (OQ-63, ADR-068); 1 – 72. Added in 3.6 |
 | `created_at`, `created_by`, `updated_at`, `updated_by`, `version` | standard | N | – | `version` gives optimistic locking for concurrent admin edits |
 
 | Constraint / index | Rule |
@@ -479,6 +482,7 @@ Exactly one row per organization, created with it (ADR-044). Read by later modul
 | `ck_organization_setting_value_threshold` | `adjustment_approval_value_threshold BETWEEN 0 AND 1000000` |
 | `ck_organization_setting_reservation_minutes` | `checkout_reservation_minutes BETWEEN 5 AND 60` |
 | `ck_organization_setting_online_cutoff` | `online_sale_cutoff_minutes BETWEEN 0 AND 1440` |
+| `ck_organization_setting_near_expiry_hours` | `near_expiry_hours BETWEEN 1 AND 72` (3.6) |
 | `ck_organization_setting_no_show_policy` | `REGEXP_LIKE(no_show_refund_policy, '^(FULL_REFUND\|PARTIAL_REFUND\|NO_REFUND)$', 'c')` (case-sensitive; `IN (…)` would accept `full_refund` under the default collation) |
 | `ck_organization_setting_no_show_percent` | `REGEXP_LIKE(no_show_refund_policy, '^PARTIAL_REFUND$', 'c') = (no_show_refund_percent IS NOT NULL) AND (no_show_refund_percent IS NULL OR no_show_refund_percent > 0 AND no_show_refund_percent < 100)` (case-sensitive since V202612071410) |
 
@@ -757,7 +761,7 @@ Constraints: `uk_product_image_storage_key`, `fk_product_image_org_product`, `ck
 
 ## 7. Module: inventory (3.4 – 3.5)
 
-> **Status:** Implemented 08-Dec-2026 (migrations `V202612081100` – `V202612081130`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
+> **Status:** Implemented 08-Dec-2026 (migrations `V202612081100` – `V202612081130`; 3.6: `V202612081200` – `V202612081225`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
 
 ### 7.1 ER diagram
 
@@ -883,6 +887,45 @@ Which batches each request line drew from (OQ-15: invoice lines split per batch)
 
 Constraints: `uk_stock_allocation_item_line_batch (allocation_id, line_no, batch_id)`, FKs as above, `ck_stock_allocation_item_quantity`.
 
+### stock_adjustment
+
+One requested correction of a batch (ADR-066). Applied adjustments write `ADJUSTMENT_IN`/`ADJUSTMENT_OUT` with reference `STOCK_ADJUSTMENT`/`<id>`.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key |
+| `organization_id`, `branch_id` | `BIGINT` | N | Composite FKs |
+| `batch_id` | `BIGINT` | N | → `inventory_batch(organization_id, id)` |
+| `variant_id` | `BIGINT` | N | Copied from the batch |
+| `direction` | `VARCHAR(10)` | N | `INCREASE` or `DECREASE` |
+| `quantity` | `INT` | N | 1 – 10,000 units |
+| `reason` | `VARCHAR(30)` | N | `COUNT_CORRECTION`, `FOUND_STOCK` (increase only), `RECEIPT_CORRECTION`, `QUALITY_HOLD` (decrease only), `OTHER` |
+| `comment` | `VARCHAR(500)` | N | Mandatory explanation (3 – 500 characters) |
+| `status` | `VARCHAR(10)` | N | `APPLIED`, `PENDING`, `REJECTED`, `CANCELLED`, `EXPIRED` |
+| `requires_approval` | `BOOLEAN` | N | Above a threshold at request time |
+| `approval_reason` | `VARCHAR(10)` | Y | `QUANTITY`, `VALUE`, `NO_COST` (confidential: shown only with `CATALOG_COST_VIEW`) |
+| `unit_cost`, `value_at_cost` | `DECIMAL(12,2)` | Y | Standard cost at request time and quantity × cost (confidential, ADR-057); `NULL` without a cost |
+| `expires_at` | `DATETIME(6)` | Y | Pending until (created + 48 h, OQ-62); only for approval-requiring adjustments |
+| `decided_by`, `decided_at`, `decision_comment` | `VARCHAR(64)`, `DATETIME(6)`, `VARCHAR(500)` | Y | Approver or rejecter (or `SYSTEM` for expiry), when, and why |
+| `applied_at` | `DATETIME(6)` | Y | When the stock changed |
+| standard mutable columns | | | `created_by` = requester (ADR-043) |
+
+Constraints: `fk_stock_adjustment_org_batch`, `fk_stock_adjustment_org_branch`, `ck_stock_adjustment_direction`, `ck_stock_adjustment_reason_direction`, `ck_stock_adjustment_status`, `ck_stock_adjustment_quantity`, `ck_stock_adjustment_comment`, `ck_stock_adjustment_approval_reason`, `ck_stock_adjustment_pending` (pending ⇒ approval required and `expires_at` set), `ck_stock_adjustment_applied` (`APPLIED` ⇔ `applied_at` set). Indexes `(organization_id, branch_id, status, created_at)`, `(status, expires_at)`.
+
+### expiry_write_off
+
+One expired batch written off (ADR-067). Insert-only; the `EXPIRY_WRITE_OFF` ledger row references it (`EXPIRY_WRITE_OFF`/`<id>`), and module 3.13 attaches wastage reasons and cost reporting by referencing it.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key |
+| `organization_id`, `branch_id`, `variant_id` | `BIGINT` | N | Copied from the batch |
+| `batch_id` | `BIGINT` | N | → `inventory_batch(organization_id, id)` |
+| `quantity` | `INT` | N | Units written off (`> 0`) |
+| `created_at`, `created_by`, `actor_role` | | N/N/Y | When, who (ADR-043) |
+
+Constraints: `fk_expiry_write_off_org_batch`, `fk_expiry_write_off_org_branch`, `ck_expiry_write_off_quantity`. Index `(organization_id, branch_id, created_at)`.
+
 ### shedlock
 
 ShedLock's job locks (shared, 3.6, ADR-025). One row per job name; managed by ShedLock only.
@@ -948,5 +991,9 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612081125` | `V202612081125__inventory_seed_permissions.sql` | inventory | Seeds `INVENTORY_BATCH_VIEW`, `INVENTORY_STOCK_RECEIVE` and grants |
 | `202612081130` | `V202612081130__inventory_add_allocation_total_quantity.sql` | inventory | Adds `stock_allocation.total_quantity` (ADR-064) |
 | `202612081200` | `V202612081200__shared_create_shedlock.sql` | shared | Creates `shedlock` (ADR-025) |
+| `202612081205` | `V202612081205__organization_add_near_expiry_hours.sql` | organization | Adds `organization_setting.near_expiry_hours` (OQ-63) |
+| `202612081210` | `V202612081210__inventory_create_stock_adjustment.sql` | inventory | Creates `stock_adjustment` |
+| `202612081215` | `V202612081215__inventory_create_expiry_write_off.sql` | inventory | Creates `expiry_write_off` |
+| `202612081225` | `V202612081225__inventory_seed_36_permissions.sql` | inventory | Seeds the four 3.6 inventory permissions and grants |
 
 Test-only: `V202612061601__test_create_test_widget.sql`, `V202612071301__test_seed_test_organization.sql` (`src/test/resources/db/testmigration`).

@@ -12,7 +12,7 @@ This is the **reviewed source of truth** for which role holds which permission. 
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
 5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-implemented)
 6. [Module 3.3 – Catalog Permissions](#6-module-33--catalog-permissions-implemented)
-7. [Module 3.4 – Inventory Permissions](#7-module-34--inventory-permissions)
+7. [Module 3.4 – 3.6 – Inventory Permissions](#7-module-34--36--inventory-permissions)
 8. [Planned Permission Families (indicative)](#8-planned-permission-families-indicative)
 9. [How a Module Adds Permissions](#9-how-a-module-adds-permissions)
 10. [Rules](#10-rules)
@@ -132,14 +132,18 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 
 Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned active branches.
 
-## 7. Module 3.4 – Inventory Permissions
+## 7. Module 3.4 – 3.6 – Inventory Permissions
 
-**Status: Implemented 08-Dec-2026 (owner decision OQ-60).** Seeded by `V202612081125__inventory_seed_permissions.sql`. Branch-scoped: branch roles only in their assigned active branches (ADR-048). SUPER_ADMIN has none (no organization context). Allocation and reservations have no HTTP endpoint; billing (3.8) and orders (3.10) call `InventoryApi` behind their own permissions.
+**Status: Implemented 08-Dec-2026 (owner decision OQ-60).** Seeded by `V202612081125__inventory_seed_permissions.sql` (3.4) and `V202612081225__inventory_seed_36_permissions.sql` (3.6). Alerts use `INVENTORY_BATCH_VIEW`. Branch-scoped: branch roles only in their assigned active branches (ADR-048). SUPER_ADMIN has none (no organization context). Allocation and reservations have no HTTP endpoint; billing (3.8) and orders (3.10) call `InventoryApi` behind their own permissions.
 
 | Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |------------|-------------|:-:|:-:|:-:|:-:|
 | `INVENTORY_BATCH_VIEW` | Branch stock totals, batches, expiring list, movement history | — | ✅ | ✅ | ✅ |
 | `INVENTORY_STOCK_RECEIVE` | Receive stock into a new batch (FR-BR-05) | — | ✅ | ✅ | ✅ |
+| `INVENTORY_ADJUSTMENT_RECORD` | Request stock adjustments; see own (3.6, FR-BR-11) | — | ✅ | ✅ | ✅ |
+| `INVENTORY_ADJUSTMENT_APPROVE` | Approve or reject others' pending adjustments; see all of the branch (3.6) | — | ✅ | ✅ | — |
+| `INVENTORY_EXPIRY_WRITE_OFF` | Write off expired stock (3.6, OQ-64) | — | ✅ | ✅ | ✅ |
+| `INVENTORY_BATCH_BLOCK` | Block and unblock batches (3.6, FR-BR-34, OQ-67) | — | ✅ | ✅ | — |
 
 ## 8. Planned Permission Families (indicative)
 
@@ -147,8 +151,6 @@ Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned ac
 
 | Planned permission | Module | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |--------------------|--------|:-:|:-:|:-:|:-:|
-| `INVENTORY_ADJUSTMENT_RECORD` | inventory (3.6) | — | ✅ | ✅ | ✅ |
-| `INVENTORY_ADJUSTMENT_APPROVE` | inventory (3.6) | — | ✅ | ✅ | — |
 | `BILLING_BILL_CREATE` | billing (3.8) | — | ✅ | ✅ | ✅ |
 | `BILLING_REFUND_CREATE` | billing (3.8) | — | ✅ | ✅ | — |
 | `AUDIT_LOG_VIEW` | audit (3.15) | ✅ | ✅ | ✅ | — |

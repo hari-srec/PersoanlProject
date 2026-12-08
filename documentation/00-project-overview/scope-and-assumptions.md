@@ -91,7 +91,7 @@ An assumption is something we treat as true without proof. Items marked **Confir
 |----|------------|-----------------|
 | AS-09 | **Every** sellable item is batch-tracked, including bought-in packaged goods (using the supplier's dates). | Non-batch items would need a second stock model. |
 | AS-15 | Refunded or returned food is **never put back** into sellable stock. It is recorded as wastage with reason `RETURNED`. | Restocking would need a quality-check step. |
-| AS-26 | A batch is **near-expiry** when its remaining shelf life is below a threshold configured per category (default proposal: **25 % of shelf life or 4 hours, whichever is greater**). | Only changes defaults. |
+| AS-26 | A batch is **near-expiry** when it expires within the organization's near-expiry window (**4 hours** by default, OQ-63, 3.6). The earlier per-category proposal (25 % of shelf life or 4 hours) may return with 3.12 discount rules. | Only changes defaults. |
 | AS-27 | **Online sale cut-off:** a batch is not offered online if it expires within **2 hours** (configurable), so online customers receive products with reasonable life left. Near-expiry batches are offered online only when a discount rule allows it (AS-52). | Customers could receive almost-expired items. |
 | AS-28 | The **expiry status job runs every 5 minutes**. It is not the main safety mechanism; allocation-time checks are (ADR-013). | – |
 | AS-39 | **Confirmed (OQ-19).** Stock quantities are **whole units** (pieces, packs). Items sold by weight are set up as fixed packs (for example "Cookies 250 g"). | Decimal quantities would be needed everywhere. |
@@ -246,6 +246,14 @@ An assumption is something we treat as true without proof. Items marked **Confir
 | OQ-58 | **A checkout reservation expires before payment completes** | **Resolved (08-Dec-2026): recommendation accepted.** **Strict:** an expired reservation can never be consumed or extended; the order flow re-reserves or refunds automatically; a 1-minute job releases expired reservations. | ADR-065 |
 | OQ-59 | **Purchase cost on stock receipts (FR-BR-05 "cost")** | **Resolved (08-Dec-2026): recommendation accepted.** **Not in 3.4**; valuation uses the catalog standard cost; supplier costs come with a later purchasing feature. | ADR-062 |
 | OQ-60 | **Who views and receives stock** | **Resolved (08-Dec-2026): recommendation accepted.** `INVENTORY_BATCH_VIEW` and `INVENTORY_STOCK_RECEIVE` for ORG_ADMIN, BRANCH_MANAGER and BRANCH_STAFF; SUPER_ADMIN neither. | permission-matrix §7 |
+| OQ-61 | **Stock adjustment reason codes** | **Resolved (08-Dec-2026): recommendation accepted.** `COUNT_CORRECTION` (±), `FOUND_STOCK` (+), `RECEIPT_CORRECTION` (±), `QUALITY_HOLD` (−), `OTHER` (±); comment always required. | ADR-066 |
+| OQ-62 | **Do pending adjustments expire?** | **Resolved (08-Dec-2026): recommendation accepted.** Yes, after **48 hours** (audited); the creator re-enters if still needed. | ADR-066 |
+| OQ-63 | **Default near-expiry window** | **Resolved (08-Dec-2026): recommendation accepted.** **4 hours**, organization setting (1 – 72 h). Replaces AS-26's per-category proposal for the MVP. | ADR-068 |
+| OQ-64 | **Who may write off expired stock?** | **Resolved (08-Dec-2026): recommendation accepted.** BRANCH_STAFF, BRANCH_MANAGER and ORG_ADMIN. | ADR-067 |
+| OQ-65 | **Retention of ended staff sessions and refresh tokens** | **Resolved (08-Dec-2026): recommendation accepted.** **30 days** after expiry or revocation. | ADR-069, TD-14 |
+| OQ-66 | **Adjustment value when a variant has no standard cost** | **Resolved (08-Dec-2026): recommendation accepted.** Treated as above the value threshold: **approval always needed**. | ADR-066 |
+| OQ-67 | **Block/unblock a batch (FR-BR-34) in 3.6?** | **Resolved (08-Dec-2026): recommendation accepted.** **Yes**, BRANCH_MANAGER and ORG_ADMIN, with a reason, audited. | ADR-067 |
+| OQ-68 | **Adjustments on expired batches?** | **Resolved (08-Dec-2026): recommendation accepted.** **No**; expired stock leaves only through the expiry write-off. | ADR-066 |
 
 ---
 

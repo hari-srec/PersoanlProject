@@ -1,6 +1,6 @@
-# BakeFlow – Inventory API (batches, stock receipt, stock views, ledger, FEFO allocation)
+# BakeFlow – Inventory API (batches, receipt, views, ledger, FEFO allocation, adjustments, expiry, alerts)
 
-> **Module:** 3.4 + 3.5 `inventory` · **Status:** Implemented 08-Dec-2026 · **Requirements:** FR-BR-05 – 10; BR-01 – 05, 08 – 10, 12, 13 · **Decisions:** ADR-002, 008, 011 – 013, 015, 062 – 065 · **Schema:** [data-dictionary §7](../03-database-design/data-dictionary.md#7-module-inventory-34--35) · **Workflows:** [inventory-workflows.md](../05-business-workflows/inventory-workflows.md) · **Error format:** [error-response-format.md](error-response-format.md)
+> **Module:** 3.4 – 3.6 `inventory` · **Status:** 3.4/3.5 implemented 08-Dec-2026; 3.6 (§9 – §12) designed 08-Dec-2026 · **Requirements:** FR-BR-05 – 14, 34; BR-01 – 05, 08 – 10, 12, 13 · **Decisions:** ADR-002, 008, 011 – 013, 015, 062 – 065 · **Schema:** [data-dictionary §7](../03-database-design/data-dictionary.md#7-module-inventory-34--35) · **Workflows:** [inventory-workflows.md](../05-business-workflows/inventory-workflows.md) · **Error format:** [error-response-format.md](error-response-format.md)
 
 ## Table of Contents
 
@@ -12,6 +12,10 @@
 6. [Published API for Other Modules (InventoryApi)](#6-published-api-for-other-modules-inventoryapi)
 7. [Error Codes](#7-error-codes)
 8. [Audit](#8-audit)
+9. [Stock Adjustments (3.6)](#9-stock-adjustments-36-adr-066)
+10. [Expiry Write-off (3.6)](#10-expiry-write-off-36-adr-067)
+11. [Block / Unblock (3.6)](#11-block--unblock-36-fr-br-34)
+12. [Alerts (3.6)](#12-alerts-36-adr-068)
 
 ---
 
@@ -26,6 +30,13 @@ All endpoints are branch-scoped (ADR-048): branch roles only in their assigned a
 | `GET` | `/variants/{variantId}/batches` | `INVENTORY_BATCH_VIEW` |
 | `GET` | `/expiring` | `INVENTORY_BATCH_VIEW` |
 | `GET` | `/movements` | `INVENTORY_BATCH_VIEW` |
+| `POST` | `/adjustments` | `@RequiresBranchWritePermission(INVENTORY_ADJUSTMENT_RECORD)` (3.6) |
+| `GET` | `/adjustments` | `@RequiresBranchPermission(INVENTORY_ADJUSTMENT_RECORD)`: approvers see all, others their own |
+| `POST` | `/adjustments/{adjustmentId}/approve` · `/reject` | `INVENTORY_ADJUSTMENT_APPROVE` (write) |
+| `POST` | `/adjustments/{adjustmentId}/cancel` | `INVENTORY_ADJUSTMENT_RECORD` (write; creator only) |
+| `POST` | `/expiry-write-offs` | `INVENTORY_EXPIRY_WRITE_OFF` (write) |
+| `POST` | `/batches/{batchId}/block` · `/unblock` | `INVENTORY_BATCH_BLOCK` (write) |
+| `GET` | `/alerts` · `/alerts/summary` | `INVENTORY_BATCH_VIEW` |
 
 Allocation, reservation, release and consumption have **no HTTP endpoint** in 3.4/3.5: they are called in-process by billing (3.8) and online orders (3.10) through `InventoryApi` (§6).
 
@@ -109,6 +120,37 @@ Allocation, reservation, release and consumption have **no HTTP endpoint** in 3.
 
 Limits: 1 – 100 lines, quantity per line `1 – 10000`, reference type `^[A-Z][A-Z_]{1,29}$`, reference ID 1 – 64 printable characters. Lines for the same variant are allowed (they draw from the batches in turn).
 
+## 9. Stock Adjustments (3.6, ADR-066)
+
+`POST /adjustments` `{ "batchId": 901, "direction": "DECREASE", "quantity": 2, "reason": "COUNT_CORRECTION", "comment": "Shelf count 18, system 20" }` → `201 AdjustmentResponse`:
+
+```json
+{ "id": 77, "batchId": 901, "batchNumber": "TNG-261208-0003", "variantId": 42, "sku": "CAKE-BF-500G", "productName": "Black Forest Cake",
+  "variantName": "500 g", "direction": "DECREASE", "quantity": 2, "reason": "COUNT_CORRECTION", "comment": "Shelf count 18, system 20",
+  "status": "APPLIED", "requiresApproval": false, "requestedBy": "STAFF:12", "createdAt": "…Z", "expiresAt": null,
+  "decidedBy": null, "decidedAt": null, "decisionComment": null, "appliedAt": "…Z", "version": 0,
+  "approvalReason": null, "unitCost": null, "valueAtCost": null }
+```
+
+- Approval needed when quantity > the unit threshold, value at standard cost > the value threshold, or no standard cost exists → `status: "PENDING"` (expires after 48 h). Otherwise applied at once.
+- `approvalReason`, `unitCost`, `valueAtCost` are filled **only for callers with `CATALOG_COST_VIEW`** (ORG_ADMIN); always `null` for others.
+- Reason/direction mismatch (for example `FOUND_STOCK` decrease) → `400`. Expired batch → `409 INVENTORY_BATCH_EXPIRED`. Decrease larger than available → `409 INVENTORY_ADJUSTMENT_EXCEEDS_STOCK`.
+- `GET /adjustments?status=PENDING&page=0&size=50` → `PageResponse<AdjustmentResponse>`, newest first; approvers see the branch's, others only their own.
+- `POST /adjustments/{id}/approve` `{ "comment": null, "version": 0 }`: not the creator (`403 INVENTORY_SELF_APPROVAL`), must be `PENDING` (`409 INVENTORY_ADJUSTMENT_NOT_PENDING`) and not past its expiry (`409 INVENTORY_ADJUSTMENT_EXPIRED`); stock re-checked under lock (`409 INVENTORY_ADJUSTMENT_EXCEEDS_STOCK`, `409 INVENTORY_BATCH_EXPIRED`). `POST …/reject` `{ "comment": "…", "version": 0 }` (comment required). `POST …/cancel` `{ "version": 0 }` (creator only, `403 INVENTORY_NOT_CREATOR`).
+
+## 10. Expiry Write-off (3.6, ADR-067)
+
+`POST /expiry-write-offs` `{ "batchIds": [901, 905] }` (1 – 100 IDs) → `201 [WriteOffResponse]` `{ "id", "batchId", "batchNumber", "variantId", "sku", "productName", "variantName", "quantity", "createdAt" }`. Every batch must have expired and have available units (`409 INVENTORY_BATCH_NOT_EXPIRED`, `409 INVENTORY_NOTHING_TO_WRITE_OFF`); all-or-nothing. No values.
+
+## 11. Block / Unblock (3.6, FR-BR-34)
+
+`POST /batches/{batchId}/block` `{ "reason": "Suspected cream spoilage", "version": 3 }` → `BatchResponse` (`status: "BLOCKED"`); the batch needs stock (`409 INVENTORY_BATCH_EMPTY`). `POST /batches/{batchId}/unblock` `{ "reason": "Checked: fine", "version": 4 }` → `ACTIVE` (or `DEPLETED`). Stale `version` → `409 SHARED_CONFLICT`. Not blocked → `409 INVENTORY_BATCH_NOT_BLOCKED`.
+
+## 12. Alerts (3.6, ADR-068)
+
+`GET /alerts` → `{ "nearExpiry": [BatchResponse], "expired": [BatchResponse], "lowStock": [{ "variantId", "sku", "productName", "variantName", "sellableQuantity", "threshold" }], "blocked": [BatchResponse], "pendingAdjustments": [AdjustmentResponse], "nearExpiryHours": 4 }`.
+`GET /alerts/summary` → `{ "nearExpiry": 3, "expired": 1, "lowStock": 2, "blocked": 0, "pendingAdjustments": 1, "total": 7 }`.
+
 ## 7. Error Codes
 
 | Code | HTTP | When |
@@ -123,7 +165,19 @@ Limits: 1 – 100 lines, quantity per line `1 – 10000`, reference type `^[A-Z]
 | `INVENTORY_RESERVATION_EXPIRED` | 409 | Consume/extend after the reservation expired (OQ-58) |
 | `INVENTORY_BATCH_EXPIRED` | 409 | Consume when a reserved batch has expired since the reservation (BR-05) |
 | `INVENTORY_BRANCH_INACTIVE` | 409 | `InventoryApi` call for an inactive branch |
+| `INVENTORY_ADJUSTMENT_EXCEEDS_STOCK` | 409 | Decrease larger than the available quantity (now) |
+| `INVENTORY_ADJUSTMENT_NOT_PENDING` | 409 | Approve/reject/cancel an adjustment that is not pending |
+| `INVENTORY_ADJUSTMENT_EXPIRED` | 409 | Approve an adjustment pending for more than 48 h |
+| `INVENTORY_SELF_APPROVAL` | 403 | Approving or rejecting one's own adjustment |
+| `INVENTORY_NOT_CREATOR` | 403 | Cancelling someone else's adjustment |
+| `INVENTORY_BATCH_NOT_EXPIRED` | 409 | Writing off a batch that has not expired |
+| `INVENTORY_NOTHING_TO_WRITE_OFF` | 409 | Expired batch without available units |
+| `INVENTORY_BATCH_BLOCKED` | 409 | Consuming a reservation on a blocked batch |
+| `INVENTORY_BATCH_EMPTY` | 409 | Blocking a batch without stock |
+| `INVENTORY_BATCH_NOT_BLOCKED` | 409 | Unblocking a batch that is not blocked |
 
 ## 8. Audit
+
+3.6 adds `STOCK_ADJUSTMENT_APPLIED`, `_REQUESTED`, `_APPROVED`, `_REJECTED`, `_CANCELLED`, `_EXPIRED` (entity `STOCK_ADJUSTMENT`; no cost or value), `EXPIRED_STOCK_WRITTEN_OFF` (entity `INVENTORY_BATCH`), `BATCH_BLOCKED`, `BATCH_UNBLOCKED`.
 
 `STOCK_RECEIVED` (entity `INVENTORY_BATCH`, scope organization + branch; snapshot: batch number, SKU, quantity, dates, supplier lot). Allocation, reservation, release and sales are **not** written to the audit log: the ledger already records actor, time, reference and quantities for every movement (ADR-063), and the documents (invoices, orders) are audited by their own modules.
