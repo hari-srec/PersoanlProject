@@ -79,7 +79,7 @@ All FR-BR requirements are limited to the branches the user is assigned to (BR-1
 
 | ID | Title | Description | Role | Priority | MVP | Module | Source |
 |----|-------|-------------|------|----------|-----|--------|--------|
-| FR-BR-05 | Record stock receipt | Receive goods from outside (not baked at the branch), creating a batch with batch number, product, quantity, manufacturing date-time, expiry date-time and cost. Writes `RECEIPT_IN`. | BM, BS | Must | MVP-A | 3.4 | MP 1.B "Add stock" |
+| FR-BR-05 | Record stock receipt | Receive goods from outside (not baked at the branch), creating a batch with batch number, product, quantity, manufacturing date-time, expiry date-time and cost (**cost deferred**: not captured in 3.4, OQ-59). Writes `RECEIPT_IN`. | BM, BS | Must | MVP-A | 3.4 | MP 1.B "Add stock" |
 | FR-BR-06 | Track stock by batch | View each batch with received or produced, on-hand, reserved, available, sold, wasted and transferred quantities; status; manufacturing and expiry times. Filter by product, status and expiry. | BM, BS | Must | MVP-A | 3.4 | MP 1.B |
 | FR-BR-07 | View stock movement history | View the append-only ledger per batch, product or date range: type, quantity, user, time and reference document. | BM, BS | Must | MVP-A | 3.4 | MP 1.B |
 | FR-BR-08 | FEFO allocation | When stock is needed (POS line or online reservation), automatically allocate from sellable batches in order of earliest expiry, splitting across batches when needed. | SYS | Must | MVP-A | 3.5 | MP 1.B, BR-04 |

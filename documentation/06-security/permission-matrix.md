@@ -12,9 +12,10 @@ This is the **reviewed source of truth** for which role holds which permission. 
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
 5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-implemented)
 6. [Module 3.3 – Catalog Permissions](#6-module-33--catalog-permissions-implemented)
-7. [Planned Permission Families (indicative)](#7-planned-permission-families-indicative)
-8. [How a Module Adds Permissions](#8-how-a-module-adds-permissions)
-9. [Rules](#9-rules)
+7. [Module 3.4 – Inventory Permissions](#7-module-34--inventory-permissions)
+8. [Planned Permission Families (indicative)](#8-planned-permission-families-indicative)
+9. [How a Module Adds Permissions](#9-how-a-module-adds-permissions)
+10. [Rules](#10-rules)
 
 ---
 
@@ -131,13 +132,21 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 
 Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned active branches.
 
-## 7. Planned Permission Families (indicative)
+## 7. Module 3.4 – Inventory Permissions
 
-**Not seeded yet.** 3.2's permissions are in section 5, 3.3's in section 6. Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
+**Status: Designed 08-Dec-2026 (owner decision OQ-60).** Seeded by `V202612081125__inventory_seed_permissions.sql`. Branch-scoped: branch roles only in their assigned active branches (ADR-048). SUPER_ADMIN has none (no organization context). Allocation and reservations have no HTTP endpoint; billing (3.8) and orders (3.10) call `InventoryApi` behind their own permissions.
+
+| Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
+|------------|-------------|:-:|:-:|:-:|:-:|
+| `INVENTORY_BATCH_VIEW` | Branch stock totals, batches, expiring list, movement history | — | ✅ | ✅ | ✅ |
+| `INVENTORY_STOCK_RECEIVE` | Receive stock into a new batch (FR-BR-05) | — | ✅ | ✅ | ✅ |
+
+## 8. Planned Permission Families (indicative)
+
+**Not seeded yet.** 3.2's permissions are in section 5, 3.3's in section 6, 3.4's in section 7. Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
 
 | Planned permission | Module | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |--------------------|--------|:-:|:-:|:-:|:-:|
-| `INVENTORY_BATCH_VIEW` | inventory (3.4) | ✅ | ✅ | ✅ | ✅ |
 | `INVENTORY_ADJUSTMENT_RECORD` | inventory (3.6) | — | ✅ | ✅ | ✅ |
 | `INVENTORY_ADJUSTMENT_APPROVE` | inventory (3.6) | — | ✅ | ✅ | — |
 | `BILLING_BILL_CREATE` | billing (3.8) | — | ✅ | ✅ | ✅ |
@@ -146,7 +155,7 @@ Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned ac
 
 Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` for a BRANCH_MANAGER) are limited by scope and business rules in the service, not by separate permission codes, unless the module design decides a separate code is clearer.
 
-## 8. How a Module Adds Permissions
+## 9. How a Module Adds Permissions
 
 1. **Design step:** add the permissions to section 3 (role columns filled) and the endpoints to section 4. The owner reviews.
 2. **Code:** constants in `com.bakeflow.<module>.<Module>Permissions` (root package, published), for example `public static final String INVENTORY_ADJUSTMENT_APPROVE = "INVENTORY_ADJUSTMENT_APPROVE";`.
@@ -156,7 +165,7 @@ Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` f
 
 Changing a grant later is a new migration, with the change recorded here and in the change log.
 
-## 9. Rules
+## 10. Rules
 
 1. **Explicit grants only.** No wildcard, no role hierarchy. SUPER_ADMIN holds only what is listed, so platform operators do not silently gain day-to-day branch powers (roles doc §3.1: "does not bill customers or change branch stock").
 2. **Deny by default.** A controller method without a permission annotation fails the build (ADR-042).

@@ -67,6 +67,10 @@
 60. [ADR-059 – Product images: JPEG/PNG only, re-encoded, random keys, public read by key](#adr-059--product-images-jpegpng-only-re-encoded-random-keys-public-read-by-key)
 61. [ADR-060 – Catalog read API for other modules; organization status and directory APIs](#adr-060--catalog-read-api-for-other-modules-organization-status-and-directory-apis)
 62. [ADR-061 – Schema ready for branch price overrides, not implemented](#adr-061--schema-ready-for-branch-price-overrides-not-implemented)
+63. [ADR-062 – Inventory batch model: quantity identity, statuses, fixed dates, server batch numbers](#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers)
+64. [ADR-063 – Stock movement ledger: one row per batch change with all deltas](#adr-063--stock-movement-ledger-one-row-per-batch-change-with-all-deltas)
+65. [ADR-064 – Allocation lock order and sellability filter](#adr-064--allocation-lock-order-and-sellability-filter)
+66. [ADR-065 – InventoryApi: allocation, idempotency per reference, reservations](#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations)
 56. [How to Add a New ADR](#how-to-add-a-new-adr)
 
 ---
@@ -146,6 +150,10 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-059 | Product images: JPEG/PNG only, re-encoded, random keys, public read by key | Accepted (3.3 design) | ADR-031, AS-34 | see ADR |
 | ADR-060 | Catalog read API for other modules; organization status and directory APIs | Accepted (3.3 design) | NFR-42 | see ADR |
 | ADR-061 | Schema ready for branch price overrides, not implemented | Accepted (3.3 design) | OQ-07 | see ADR |
+| ADR-062 | Inventory batch model: quantity identity, statuses, fixed dates, server batch numbers | Accepted (3.4 design) | BR-01–03, BR-13, OQ-56, 57, 59, 60 | see ADR |
+| ADR-063 | Stock movement ledger: one row per batch change with all deltas | Accepted (3.4 design) | BR-08, NFR-22, NFR-30 | see ADR |
+| ADR-064 | Allocation lock order and sellability filter (amends ADR-008 point 3) | Accepted (3.5 design) | BR-04, BR-05, BR-13, AS-27 | see ADR |
+| ADR-065 | InventoryApi: allocation, idempotency per reference, reservations | Accepted (3.5 design) | BR-09, BR-10, ADR-011, OQ-58 | see ADR |
 
 ---
 
@@ -254,7 +262,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:**
   1. **Allocation** (POS, checkout reservation, transfer dispatch, wastage, adjustment) reads candidate batches with **`SELECT … FOR UPDATE`** inside a transaction. This locks those rows until commit, so a competing transaction waits and then sees the updated quantity.
   2. Batch entities also carry a **`@Version`** column (optimistic locking). Any update made without a row lock (for example blocking a batch or editing metadata) fails cleanly if someone else changed the row first.
-  3. Rows are locked in a **consistent order** (by batch ID) to avoid deadlocks. Transactions are short. Deadlock or lock-timeout errors are retried up to 3 times (NFR-27, 28).
+  3. Rows are locked in a **consistent order** (by batch ID; **amended by [ADR-064](#adr-064--allocation-lock-order-and-sellability-filter): variant ID, expiry, batch ID**) to avoid deadlocks. Transactions are short. Deadlock or lock-timeout errors are retried up to 3 times (NFR-27, 28).
   4. Database **CHECK constraints** (quantities ≥ 0) are the final safety net.
 - **Alternatives considered:**
   - *Optimistic locking only:* fine with low contention, but at busy counters the same popular batch is hit often, causing many retries.
@@ -836,6 +844,58 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Status:** Accepted (3.3 design, fast mode; OQ-07)
 - **Decision:** `variant_price.branch_id` exists (nullable) but a check constraint keeps it `NULL` until branch overrides (FR-ADM-07, FR-BR-03) are built post-MVP. Lookups already take the branch into account in their signature (`pricingAt` callers pass the organization; branch-aware lookup will be added with the feature, falling back to the organization price).
 - **Consequences:** ✅ No table redesign later; the override migration drops the check and widens the unique key.
+
+## ADR-062 – Inventory batch model: quantity identity, statuses, fixed dates, server batch numbers
+
+- **Status:** Accepted (3.4 design, fast mode; owner decisions OQ-56, OQ-57, OQ-59, OQ-60)
+- **Context:** BR-01 – BR-03 and BR-13 need per-batch quantities that can never go negative or drift. AS-39 fixes whole units. Batch numbers appear on screens, labels and (from 3.8) invoice lines.
+- **Decision:**
+  1. `inventory_batch` belongs to one organization, branch and variant (composite foreign keys, ADR-049). Its quantities are `INT` columns: `qty_received` (> 0), `qty_available`, `qty_reserved`, `qty_sold`, `qty_wasted`, `qty_transferred_out` (all ≥ 0) and `qty_adjusted` (signed net of adjustments, 3.6). A database CHECK enforces the **quantity identity** `received + adjusted = available + reserved + sold + wasted + transferred_out`, so no write can lose or invent a unit. Expiry write-offs (3.6) count as `wasted`; the ledger type tells them apart.
+  2. **Status:** `ACTIVE` (has stock), `DEPLETED` (available and reserved both 0, set automatically; a CHECK keeps a DEPLETED batch empty), `EXPIRED` (set by the 3.6 job, write-off pending), `BLOCKED` (manager block, FR-BR-34, later). Only `ACTIVE` batches are allocated, and expiry is always checked from `expires_at` too (ADR-013). Screens derive "expired" from `expires_at`, not only from the stored status.
+  3. **Dates are fixed** (OQ-57): `manufactured_at` and `expires_at` are mandatory, `expires_at > manufactured_at`, and neither can be edited after creation. Mistakes are corrected through 3.6 adjustments or write-off plus a new receipt. For a **receipt**: the manufactured time may be up to 5 minutes in the future (clock skew) and at most **180 days** in the past; expiry defaults to manufactured time + the variant's default shelf life, must be in the future (already-expired goods cannot be received) and at most **2 years** after manufacture (catches typing mistakes such as 2062).
+  4. **Batch numbers** are generated by the server (OQ-56): `<branch code>-<yyMMdd IST>-<4-digit daily sequence>`, for example `TNG-261208-0003`, unique per branch. The sequence lives in `inventory_batch_sequence (branch, IST date)` and is incremented with a single `INSERT … ON DUPLICATE KEY UPDATE last_value = LAST_INSERT_ID(last_value + 1)`. The row lock is held until commit, so two receipts never get the same number; a rolled-back receipt also rolls back its number. An optional **supplier lot** number is stored separately for bought-in goods.
+  5. Receipts capture **no purchase cost** (OQ-59); valuation uses the catalog standard cost (ADR-057). Permissions (OQ-60): `INVENTORY_BATCH_VIEW` and `INVENTORY_STOCK_RECEIVE` for ORG_ADMIN, BRANCH_MANAGER and BRANCH_STAFF, branch roles only in their assigned active branches. SUPER_ADMIN has neither.
+  6. `@Version` on the batch (ADR-008) protects updates made without a row lock. Quantity changes always happen under `SELECT … FOR UPDATE` and also increase the version.
+- **Alternatives considered:** a single on-hand column plus derived values (sold and wasted figures would be lost); typed batch numbers (typos and duplicates at the counter); editable expiry (lets anyone extend a batch's life, a food-safety risk).
+- **Consequences:** ✅ The database itself rejects lost units and negative stock. ⚠️ Each new movement kind must keep the identity; the per-row ledger check (ADR-063) catches mistakes in tests. ⚠️ At most 9,999 batches per branch per day (far above AS-30 volumes).
+
+## ADR-063 – Stock movement ledger: one row per batch change with all deltas
+
+- **Status:** Accepted (3.4 design, fast mode); refines ADR-015
+- **Decision:**
+  1. Every change to a batch's quantities writes **exactly one** `stock_movement` row for that batch **in the same transaction** (an operation touching three batches writes three rows). The batch update and ledger insert go through one domain method (`InventoryBatch.apply(MovementKind, qty)` returns the movement), so neither can happen without the other.
+  2. A row stores the **signed delta of every quantity column** (`received_delta`, `available_delta`, `reserved_delta`, `sold_delta`, `wasted_delta`, `adjusted_delta`, `transferred_out_delta`), the positive `quantity`, the resulting `available_after` and `reserved_after`, the movement type, reference (`reference_type`, `reference_id`), actor and role (ADR-043), UTC time and correlation ID. A CHECK enforces the identity on every row's deltas, so the batch identity holds by construction.
+  3. **Movement types** are distinct per business operation (BR, ADR-015): `RECEIPT_IN`, `PRODUCTION_IN` (3.7), `TRANSFER_IN` / `TRANSFER_OUT` (3.14), `RESERVE`, `RESERVATION_RELEASE`, `SALE_OUT` (counter, from available), `RESERVED_SALE_OUT` (online handover, from reserved), `ADJUSTMENT_IN` / `ADJUSTMENT_OUT` (3.6), `WASTAGE_OUT` (3.13), `EXPIRY_WRITE_OFF` (3.6). Each type has a fixed delta pattern defined in `MovementKind`.
+  4. **Append-only:** the entity is `@Immutable` with no setters. The repository extends the bare Spring Data `Repository` and declares only `save` and reads. An ArchUnit rule fails the build if any repository of `StockMovement` declares `delete*`/`update*`/`remove*` methods or a `@Modifying` query, or if any `@Query` anywhere updates or deletes `stock_movement`. In production the application database user will lack UPDATE/DELETE on the table (NFR-30, deployment step; TD-27).
+  5. **Reconciliation:** for every batch, the sum of each delta column equals the batch's quantity column, and the last row's `available_after`/`reserved_after` equal the current values. A shared test assertion runs this after every inventory integration test. A scheduled production check is SG-12 (pending owner review).
+- **Consequences:** ✅ Any batch figure can be explained row by row; drift is detectable with one query. ⚠️ Seven small integer columns per row (cheap), and the ledger grows fast (ADR-015 already plans archiving).
+
+## ADR-064 – Allocation lock order and sellability filter
+
+- **Status:** Accepted (3.5 design, fast mode); amends ADR-008 point 3
+- **Context:** ADR-008 says "lock rows in a consistent order (by batch ID)". FEFO, however, must read a variant's batches in expiry order, and multi-variant requests must not deadlock each other.
+- **Decision:**
+  1. **One global lock order** for every quantity change: by **variant ID, then `expires_at`, then batch ID**. Allocation sorts request lines by variant ID and, per variant, runs `SELECT … FROM inventory_batch WHERE organization_id = ? AND branch_id = ? AND variant_id = ? AND status = 'ACTIVE' AND qty_available > 0 AND expires_at > :limit ORDER BY expires_at, id FOR UPDATE`, using index `(organization_id, branch_id, variant_id, expires_at)`. Release and consume lock their batches by ID in the same `(variant, expires_at, id)` order. Two transactions therefore never wait for each other in a cycle, whatever order their lines arrive in.
+  2. **Sellability is checked inside the locking query** (ADR-013): `:limit` is `now` for COUNTER and `now + organization online cut-off` (AS-27, `organization_setting.online_sale_cutoff_minutes`) for ONLINE. `now` comes from the application clock, never from the batch status.
+  3. Quantities are validated under the lock before any change; the CHECK constraints are the backstop (BR-13).
+  4. Deadlock and lock-timeout retries (NFR-27) belong at the **command boundary** that owns the transaction (POS bill 3.8, checkout 3.10), not inside `InventoryApi`, which joins the caller's transaction. With the global order no inventory-only deadlock is expected; the retry wrapper is built with 3.8 (TD-26).
+- **Consequences:** ✅ Deadlock freedom between inventory operations, proven by an opposite-order concurrency test. ⚠️ A FEFO scan also locks the index gap after the last batch, so a receipt for the same variant waits briefly behind an allocation (acceptable: both are short).
+
+## ADR-065 – InventoryApi: allocation, idempotency per reference, reservations
+
+- **Status:** Accepted (3.5 design, fast mode; owner decision OQ-58)
+- **Decision:**
+  1. `com.bakeflow.inventory.InventoryApi` is the only way other modules change stock for sales. Methods join the caller's transaction (`REQUIRED`): `allocate`, `release`, `consumeReservation`, `extendReservation`, `findAllocation`, `sellableQuantity`.
+  2. `allocate(organization, branch, purpose, reference, lines)`: **COUNTER** sells immediately (available → sold, `SALE_OUT`), because a POS bill is created in one transaction (3.8). **ONLINE** reserves (available → reserved, `RESERVE`) for `organization_setting.checkout_reservation_minutes` (AS-13). The result lists, per request line, the batches and quantities taken (needed to split invoice lines, OQ-15/AS-56).
+  3. **All-or-nothing:** every line is planned first; if any line is short, nothing is written and `409 INVENTORY_INSUFFICIENT_STOCK` lists, per line, the requested and the sellable quantity (`errors[]` in the HTTP form, `InsufficientStockException.shortages()` in Java).
+  4. **Idempotent per reference** (ADR-011 at module level): `stock_allocation` has a unique `(organization_id, reference_type, reference_id)`. The header is inserted first with `INSERT IGNORE`. A concurrent duplicate waits on the first transaction's row lock and, once that commits, finds the row. The original result is then returned (`replayed = true`) without allocating again; the same reference with different lines or purpose → `422 INVENTORY_REFERENCE_REUSED`. The request is compared by a SHA-256 of its canonical form (`request_hash`). A rolled-back allocation leaves no header, so a retry runs normally. The HTTP `Idempotency-Key` store for client retries still comes with 3.8 (ADR-011 amendment).
+  5. **Reservations** (ONLINE allocations) have status `RESERVED → RELEASED | CONSUMED` and an `expires_at`:
+     - `release(reference, reason)` puts reserved units back to available (`RESERVATION_RELEASE`, BR-10). Units of an expired batch also go back to `available` but stay unsellable, because allocation filters by expiry; 3.6 writes them off. Releasing twice is a no-op that returns the current state.
+     - `consumeReservation(reference)` turns reserved into sold (`RESERVED_SALE_OUT`, AS-14). It needs status `RESERVED` and `expires_at > now` (**strict, OQ-58**: no grace period). Every reserved batch must still be unexpired at that moment (BR-05). Otherwise `409 INVENTORY_RESERVATION_EXPIRED`, `INVENTORY_RESERVATION_NOT_ACTIVE` or `INVENTORY_BATCH_EXPIRED`, and the order flow (3.10) makes a fresh reservation or refunds (ADR-012).
+     - `extendReservation(reference, until)` (after payment, AS-38) needs an active, unexpired reservation and only moves the expiry later.
+     - **Expired reservations are released by a job** every minute (NFR-07), each in its own transaction, as actor `SYSTEM` with reason `EXPIRED`. It is switched off in tests (`bakeflow.jobs.enabled=false`) and tested by calling it directly.
+  6. Callers (3.8, 3.10) check sellability and pricing through `CatalogApi` before allocating; inventory decides only stock and expiry.
+- **Consequences:** ✅ Retries never double-allocate; reservations never strand stock for more than about a minute after expiry. ⚠️ `INSERT IGNORE` hides other errors on that one statement; the header insert therefore validates every column first, and foreign keys are checked by explicit look-ups before it.
 
 ---
 

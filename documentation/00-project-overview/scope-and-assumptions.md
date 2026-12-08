@@ -241,6 +241,11 @@ An assumption is something we treat as true without proof. Items marked **Confir
 | OQ-53 | **Who changes prices, costs and GST rates; who sees costs?** | **Resolved (08-Dec-2026): recommendation accepted.** ORG_ADMIN only for all changes; **standard costs visible to ORG_ADMIN only**; prices and rates visible to all staff. | ADR-057, permission-matrix §6 |
 | OQ-54 | **Price precision:** paise allowed in GST-inclusive selling prices? | **Resolved (08-Dec-2026): recommendation accepted.** **Yes**, any amount > 0 with up to two decimals (ADR-004). | catalog-api §6 |
 | OQ-55 | May a variant be offered at a branch **before it has a current price and GST rate**? | **Resolved (08-Dec-2026): recommendation accepted.** **No** (`409 CATALOG_VARIANT_NOT_SELLABLE`). | ADR-058 |
+| OQ-56 | **Batch number format** | **Resolved (08-Dec-2026): recommendation accepted.** Server-generated `<branch code>-<yyMMdd IST>-<4-digit daily sequence>` (`TNG-261208-0003`); optional supplier lot stored separately. | ADR-062 |
+| OQ-57 | **May batch dates be edited; how far back may a receipt's manufactured time be?** | **Resolved (08-Dec-2026): recommendation accepted.** Dates are **fixed** after creation (corrections via 3.6 adjustments/write-off and a new receipt). Manufactured time not in the future, at most **180 days** back; expiry must be in the future at receipt. | ADR-062 |
+| OQ-58 | **A checkout reservation expires before payment completes** | **Resolved (08-Dec-2026): recommendation accepted.** **Strict:** an expired reservation can never be consumed or extended; the order flow re-reserves or refunds automatically; a 1-minute job releases expired reservations. | ADR-065 |
+| OQ-59 | **Purchase cost on stock receipts (FR-BR-05 "cost")** | **Resolved (08-Dec-2026): recommendation accepted.** **Not in 3.4**; valuation uses the catalog standard cost; supplier costs come with a later purchasing feature. | ADR-062 |
+| OQ-60 | **Who views and receives stock** | **Resolved (08-Dec-2026): recommendation accepted.** `INVENTORY_BATCH_VIEW` and `INVENTORY_STOCK_RECEIVE` for ORG_ADMIN, BRANCH_MANAGER and BRANCH_STAFF; SUPER_ADMIN neither. | permission-matrix §7 |
 
 ---
 

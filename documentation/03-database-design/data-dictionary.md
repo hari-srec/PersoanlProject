@@ -10,8 +10,9 @@
 4. [Module: auth (3.1)](#4-module-auth-31)
 5. [Module: organization (3.2 – implemented)](#5-module-organization-32--implemented)
 6. [Module: catalog (3.3)](#6-module-catalog-33)
-7. [Test-Only Tables](#7-test-only-tables)
-8. [Flyway Migration History](#8-flyway-migration-history)
+7. [Module: inventory (3.4 – 3.5)](#7-module-inventory-34--35)
+8. [Test-Only Tables](#8-test-only-tables)
+9. [Flyway Migration History](#9-flyway-migration-history)
 
 ---
 
@@ -50,6 +51,11 @@
 | [`variant_cost`](#variant_cost) | catalog | Effective-dated (confidential) | 3.3 | FR-ADM-08, AS-25 |
 | [`branch_variant_availability`](#branch_variant_availability) | catalog | Mutable | 3.3 | FR-BR-01, FR-BR-02 |
 | [`product_image`](#product_image) | catalog | Insert/delete | 3.3 | FR-ADM-04, ADR-031 |
+| [`inventory_batch`](#inventory_batch) | inventory | Mutable (quantities under row lock) | `V202612081100` | BR-01–03, BR-13, FR-BR-05, FR-BR-06 |
+| [`inventory_batch_sequence`](#inventory_batch_sequence) | inventory | Technical counter | 3.4 | OQ-56 |
+| [`stock_movement`](#stock_movement) | inventory | Append-only | 3.4 | BR-08, FR-BR-07, NFR-22, NFR-30 |
+| [`stock_allocation`](#stock_allocation) | inventory | Mutable (status) | 3.5 | BR-04, BR-09, BR-10, ADR-011 |
+| [`stock_allocation_item`](#stock_allocation_item) | inventory | Insert-only | 3.5 | OQ-15, AS-56 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -748,7 +754,135 @@ Constraints: `uk_product_image_storage_key`, `fk_product_image_org_product`, `ck
 
 ---
 
-## 7. Test-Only Tables
+## 7. Module: inventory (3.4 – 3.5)
+
+> **Status:** Designed 08-Dec-2026 (migrations `V202612081100` – `V202612081125`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
+
+### 7.1 ER diagram
+
+```mermaid
+erDiagram
+    branch ||--o{ inventory_batch : "holds"
+    product_variant ||--o{ inventory_batch : "stocked as"
+    inventory_batch ||--|{ stock_movement : "history"
+    branch ||--o{ inventory_batch_sequence : "numbers batches per day"
+    stock_allocation ||--|{ stock_allocation_item : "takes"
+    inventory_batch ||--o{ stock_allocation_item : "taken from"
+```
+
+### 7.2 Quantity identity (ADR-062, ADR-063)
+
+For every batch, and for the deltas of every ledger row:
+
+`received + adjusted = available + reserved + sold + wasted + transferred_out`
+
+| Movement type | received | available | reserved | sold | wasted | adjusted | transferred_out | Module |
+|---------------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|--------|
+| `RECEIPT_IN` / `PRODUCTION_IN` / `TRANSFER_IN` | +q | +q | | | | | | 3.4 / 3.7 / 3.14 |
+| `RESERVE` | | −q | +q | | | | | 3.5 |
+| `RESERVATION_RELEASE` | | +q | −q | | | | | 3.5 |
+| `SALE_OUT` (counter) | | −q | | +q | | | | 3.5 |
+| `RESERVED_SALE_OUT` (online handover) | | | −q | +q | | | | 3.5 |
+| `ADJUSTMENT_IN` / `ADJUSTMENT_OUT` | | ±q | | | | ±q | | 3.6 |
+| `WASTAGE_OUT` / `EXPIRY_WRITE_OFF` | | −q | | | +q | | | 3.13 / 3.6 |
+| `TRANSFER_OUT` | | −q | | | | | +q | 3.14 |
+
+### inventory_batch
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Composite FKs to branch and variant (ADR-049) |
+| `branch_id` | `BIGINT` | N | – | → `branch.id` (BR-01) |
+| `variant_id` | `BIGINT` | N | – | → `product_variant.id` |
+| `batch_number` | `VARCHAR(16)` | N | – | `TNG-261208-0003` (ADR-062); unique per branch; immutable |
+| `source` | `VARCHAR(20)` | N | – | `RECEIPT` (3.4), `PRODUCTION` (3.7), `TRANSFER_IN` (3.14) |
+| `supplier_lot` | `VARCHAR(60)` | Y | – | Supplier's lot number for bought-in goods (optional) |
+| `manufactured_at` | `DATETIME(6)` | N | – | UTC; immutable (OQ-57) |
+| `expires_at` | `DATETIME(6)` | N | – | UTC; `> manufactured_at`; immutable (OQ-57) |
+| `qty_received` | `INT` | N | – | Units received or produced; `> 0` |
+| `qty_available` | `INT` | N | – | Free units; `>= 0` (BR-13) |
+| `qty_reserved` | `INT` | N | `0` | Units held by online reservations; `>= 0` |
+| `qty_sold` | `INT` | N | `0` | `>= 0` |
+| `qty_wasted` | `INT` | N | `0` | Wastage and expiry write-offs; `>= 0` |
+| `qty_adjusted` | `INT` | N | `0` | Signed net of adjustments (3.6) |
+| `qty_transferred_out` | `INT` | N | `0` | `>= 0` (3.14) |
+| `status` | `VARCHAR(20)` | N | `ACTIVE` | `ACTIVE`, `DEPLETED`, `EXPIRED`, `BLOCKED` (ADR-062) |
+| standard mutable columns | | | | `version` = optimistic lock (ADR-008) |
+
+Constraints: `uk_inventory_batch_branch_id_batch_number`, `uk_inventory_batch_organization_id_id`, `fk_inventory_batch_org_branch` (→ `branch(organization_id, id)`), `fk_inventory_batch_org_variant` (→ `product_variant(organization_id, id)`), `ck_inventory_batch_number_format` (`^[A-Z]{3}-[0-9]{6}-[0-9]{4}$`), `ck_inventory_batch_source`, `ck_inventory_batch_status`, `ck_inventory_batch_supplier_lot`, `ck_inventory_batch_dates` (`expires_at > manufactured_at`), `ck_inventory_batch_quantities` (all ≥ 0 except adjusted; received > 0), `ck_inventory_batch_identity`, `ck_inventory_batch_depleted_empty` (`DEPLETED` ⇒ available = reserved = 0). Indexes: `idx_inventory_batch_fefo (organization_id, branch_id, variant_id, expires_at)` (allocation, ADR-064), `idx_inventory_batch_expiry (organization_id, branch_id, expires_at)` (expiring list).
+
+### inventory_batch_sequence
+
+Daily batch-number counter per branch (ADR-062). Technical table: no standard columns.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `organization_id` | `BIGINT` | N | With `branch_id`, FK → `branch(organization_id, id)` |
+| `branch_id` | `BIGINT` | N | Part of the primary key |
+| `business_date` | `DATE` | N | IST date; part of the primary key |
+| `last_value` | `INT` | N | Last number issued, `1 – 9999` |
+
+### stock_movement
+
+The append-only ledger (ADR-015, ADR-063). Never updated or deleted.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key; also the order of events per batch |
+| `organization_id`, `branch_id`, `variant_id` | `BIGINT` | N | Copied from the batch (filters without joins) |
+| `batch_id` | `BIGINT` | N | → `inventory_batch(organization_id, id)` |
+| `movement_type` | `VARCHAR(30)` | N | See §7.2 |
+| `quantity` | `INT` | N | Units moved, `> 0` |
+| `received_delta`, `available_delta`, `reserved_delta`, `sold_delta`, `wasted_delta`, `adjusted_delta`, `transferred_out_delta` | `INT` | N | Signed changes of the batch columns; identity checked per row |
+| `available_after`, `reserved_after` | `INT` | N | Batch values after the change, `>= 0` |
+| `reference_type` | `VARCHAR(30)` | N | For example `STOCK_RECEIPT`, `INVOICE`, `ONLINE_ORDER` (`^[A-Z][A-Z_]{1,29}$`) |
+| `reference_id` | `VARCHAR(64)` | N | Document ID or number |
+| `correlation_id` | `VARCHAR(64)` | Y | Request correlation ID (NFR-45); `NULL` for jobs |
+| `created_at` | `DATETIME(6)` | N | UTC |
+| `created_by` | `VARCHAR(64)` | N | Actor key (ADR-043), for example `STAFF:12`, `SYSTEM` |
+| `actor_role` | `VARCHAR(30)` | Y | Role at that moment |
+
+Constraints: `fk_stock_movement_org_batch`, `fk_stock_movement_org_branch`, `ck_stock_movement_type`, `ck_stock_movement_quantity`, `ck_stock_movement_identity`, `ck_stock_movement_after` (≥ 0), `ck_stock_movement_reference_type`. Indexes: `(batch_id, id)`, `(organization_id, branch_id, created_at)`, `(organization_id, branch_id, variant_id, created_at)`, `(organization_id, reference_type, reference_id)`.
+
+### stock_allocation
+
+One allocation or reservation per reference (ADR-065).
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key |
+| `organization_id`, `branch_id` | `BIGINT` | N | FK → `branch(organization_id, id)` |
+| `purpose` | `VARCHAR(10)` | N | `COUNTER` or `ONLINE` |
+| `reference_type`, `reference_id` | `VARCHAR(30)`, `VARCHAR(64)` | N | Caller's document; unique per organization |
+| `request_hash` | `CHAR(64)` | N | SHA-256 (hex) of the canonical request; a replay must match |
+| `status` | `VARCHAR(10)` | N | `SOLD` (COUNTER); `RESERVED`, `RELEASED`, `CONSUMED` (ONLINE) |
+| `expires_at` | `DATETIME(6)` | Y | Reservation expiry (ONLINE only) |
+| `release_reason` | `VARCHAR(20)` | Y | `CANCELLED`, `PAYMENT_FAILED`, `EXPIRED`, `NO_SHOW`, `OTHER` when released |
+| `closed_at` | `DATETIME(6)` | Y | When released or consumed |
+| standard mutable columns | | | |
+
+Constraints: `uk_stock_allocation_reference (organization_id, reference_type, reference_id)`, `uk_stock_allocation_organization_id_id`, `fk_stock_allocation_org_branch`, `ck_stock_allocation_purpose_status` (COUNTER ⇒ SOLD without expiry; ONLINE ⇒ RESERVED/RELEASED/CONSUMED with expiry), `ck_stock_allocation_release_reason` (only when RELEASED), `ck_stock_allocation_hash`. Index `(status, expires_at)` for the release job.
+
+### stock_allocation_item
+
+Which batches each request line drew from (OQ-15: invoice lines split per batch). Insert-only.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key |
+| `organization_id` | `BIGINT` | N | Composite FKs |
+| `allocation_id` | `BIGINT` | N | → `stock_allocation(organization_id, id)` |
+| `line_no` | `INT` | N | Index of the request line (0-based) |
+| `variant_id` | `BIGINT` | N | Requested variant |
+| `batch_id` | `BIGINT` | N | → `inventory_batch(organization_id, id)` |
+| `quantity` | `INT` | N | `> 0` |
+
+Constraints: `uk_stock_allocation_item_line_batch (allocation_id, line_no, batch_id)`, FKs as above, `ck_stock_allocation_item_quantity`.
+
+---
+
+## 8. Test-Only Tables
 
 Created only in the test database from `src/test/resources/db/testmigration`, which is added to the Flyway locations only by `application-test.yml`. They never exist in development or production.
 
@@ -758,7 +892,7 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 
 ---
 
-## 8. Flyway Migration History
+## 9. Flyway Migration History
 
 | Version | File | Module | Description |
 |---------|------|--------|-------------|
@@ -792,5 +926,11 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612081040` | `V202612081040__catalog_create_branch_variant_availability.sql` | catalog | Creates `branch_variant_availability` |
 | `202612081045` | `V202612081045__catalog_create_product_image.sql` | catalog | Creates `product_image` |
 | `202612081050` | `V202612081050__catalog_seed_permissions.sql` | catalog | Seeds the 8 `CATALOG_*` permissions and grants |
+| `202612081100` | `V202612081100__inventory_create_inventory_batch.sql` | inventory | Creates `inventory_batch` |
+| `202612081105` | `V202612081105__inventory_create_inventory_batch_sequence.sql` | inventory | Creates `inventory_batch_sequence` |
+| `202612081110` | `V202612081110__inventory_create_stock_movement.sql` | inventory | Creates `stock_movement` (append-only) |
+| `202612081115` | `V202612081115__inventory_create_stock_allocation.sql` | inventory | Creates `stock_allocation` |
+| `202612081120` | `V202612081120__inventory_create_stock_allocation_item.sql` | inventory | Creates `stock_allocation_item` |
+| `202612081125` | `V202612081125__inventory_seed_permissions.sql` | inventory | Seeds `INVENTORY_BATCH_VIEW`, `INVENTORY_STOCK_RECEIVE` and grants |
 
 Test-only: `V202612061601__test_create_test_widget.sql`, `V202612071301__test_seed_test_organization.sql` (`src/test/resources/db/testmigration`).
