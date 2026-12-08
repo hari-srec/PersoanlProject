@@ -1,6 +1,6 @@
 # BakeFlow – Inventory API (batches, receipt, views, ledger, FEFO allocation, adjustments, expiry, alerts)
 
-> **Module:** 3.4 – 3.6 `inventory` · **Status:** 3.4/3.5 implemented 08-Dec-2026; 3.6 (§9 – §12) designed 08-Dec-2026 · **Requirements:** FR-BR-05 – 14, 34; BR-01 – 05, 08 – 10, 12, 13 · **Decisions:** ADR-002, 008, 011 – 013, 015, 062 – 065 · **Schema:** [data-dictionary §7](../03-database-design/data-dictionary.md#7-module-inventory-34--35) · **Workflows:** [inventory-workflows.md](../05-business-workflows/inventory-workflows.md) · **Error format:** [error-response-format.md](error-response-format.md)
+> **Module:** 3.4 – 3.6 `inventory` · **Status:** 3.4/3.5 implemented 08-Dec-2026; 3.6 (§9 – §12) implemented 09-Dec-2026 · **Requirements:** FR-BR-05 – 14, 34; BR-01 – 05, 08 – 10, 12, 13 · **Decisions:** ADR-002, 008, 011 – 013, 015, 062 – 065 · **Schema:** [data-dictionary §7](../03-database-design/data-dictionary.md#7-module-inventory-34--35) · **Workflows:** [inventory-workflows.md](../05-business-workflows/inventory-workflows.md) · **Error format:** [error-response-format.md](error-response-format.md)
 
 ## Table of Contents
 
