@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.bakeflow.inventory.AllocationRequest.Line;
 import com.bakeflow.inventory.application.ReservationExpiryService;
 import com.bakeflow.organization.BranchWorld;
-import com.bakeflow.shared.error.BusinessRuleException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +34,42 @@ class RandomisedInventoryIT extends InventoryItSupport {
 
     @Autowired
     ReservationExpiryService expiry;
+
+    @Autowired
+    com.bakeflow.inventory.application.StockAdjustmentService adjustments;
+
+    @Autowired
+    com.bakeflow.inventory.application.ExpiryService expiryService;
+
+    /** Fictitious staff IDs: only the actor key matters here (requester ≠ approver). */
+    private static final long STAFF = 900_001;
+
+    private static final long MANAGER = 900_002;
+
+    /**
+     * Runs {@code work} as a signed-in staff member of the scenario's organization (actor key and permissions), on the
+     * calling thread only.
+     */
+    private <T> T as(long staffId, String role, java.util.function.Supplier<T> work) {
+        List<org.springframework.security.core.GrantedAuthority> authorities = new ArrayList<>();
+        for (String p : List.of("INVENTORY_ADJUSTMENT_RECORD", "INVENTORY_EXPIRY_WRITE_OFF", "INVENTORY_BATCH_VIEW")) {
+            authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(p));
+        }
+        if ("BRANCH_MANAGER".equals(role)) {
+            authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                    "INVENTORY_ADJUSTMENT_APPROVE"));
+        }
+        var principal = new com.bakeflow.auth.AuthenticatedStaff(staffId, 0L, role, 0, false);
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                principal, null, authorities));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+        try {
+            return work.get();
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
 
     /**
      * {@code -Dbakeflow.random.seed=<n>} replays one seed; {@code -Dbakeflow.random.runs=<n>} runs n scenarios with
@@ -98,6 +134,17 @@ class RandomisedInventoryIT extends InventoryItSupport {
         LedgerReconciliation.assertBalanced(jdbc);
         scenario.assertNothingNegative();
         assertThat(scenario.operations()).as("operations really ran").isGreaterThan(300);
+        log.info(
+                "RandomisedInventoryIT seed {} movements by type: {}; adjustments by status: {}",
+                seed,
+                jdbc.queryForList(
+                        "SELECT movement_type, COUNT(*) n FROM stock_movement WHERE organization_id = ?"
+                                + " GROUP BY movement_type",
+                        world.organizationId),
+                jdbc.queryForList(
+                        "SELECT status, COUNT(*) n FROM stock_adjustment WHERE organization_id = ?"
+                                + " GROUP BY status",
+                        world.organizationId));
     }
 
     /** One organization's random operations; thread-safe enough for the parallel phase (shared lists synced). */
@@ -107,6 +154,7 @@ class RandomisedInventoryIT extends InventoryItSupport {
         private final List<Long> variants;
         private final List<String> reservations = Collections.synchronizedList(new ArrayList<>());
         private final List<AllocationRequest> done = Collections.synchronizedList(new ArrayList<>());
+        private final List<long[]> pendingAdjustments = Collections.synchronizedList(new ArrayList<>());
         private int operations;
 
         Scenario(BranchWorld world, List<Long> variants) {
@@ -114,6 +162,12 @@ class RandomisedInventoryIT extends InventoryItSupport {
             this.variants = variants;
             Instant now = Instant.now();
             for (long variant : variants) {
+                jdbc.update(
+                        "INSERT INTO variant_cost (organization_id, variant_id, amount, effective_from, created_at,"
+                                + " created_by, updated_at, updated_by) VALUES (?, ?, 40.00, '2026-01-01 00:00:00',"
+                                + " UTC_TIMESTAMP(6), 'SYSTEM', UTC_TIMESTAMP(6), 'SYSTEM')",
+                        world.organizationId,
+                        variant);
                 stock.batch(world.organizationId, world.tng.getId(), variant, 20, now.plus(2, ChronoUnit.DAYS));
                 stock.batch(world.organizationId, world.tng.getId(), variant, 10, now.plus(1, ChronoUnit.HOURS));
                 stock.batch(world.organizationId, world.tng.getId(), variant, 10, now.minus(1, ChronoUnit.HOURS));
@@ -130,27 +184,28 @@ class RandomisedInventoryIT extends InventoryItSupport {
             }
             int kind = random.nextInt(100);
             try {
-                if (kind < 10) {
+                if (kind < 8) {
                     stock.batch(
                             world.organizationId,
                             world.tng.getId(),
                             pick(random),
                             1 + random.nextInt(15),
-                            Instant.now().plus(1 + random.nextInt(72), ChronoUnit.HOURS));
-                } else if (kind < 45) {
+                            Instant.now()
+                                    .plus(random.nextInt(10) == 0 ? -1 : 1 + random.nextInt(72), ChronoUnit.HOURS));
+                } else if (kind < 36) {
                     allocate(random, AllocationPurpose.COUNTER, id);
-                } else if (kind < 70) {
+                } else if (kind < 56) {
                     allocate(random, AllocationPurpose.ONLINE, id);
                     reservations.add(id);
-                } else if (kind < 80) {
+                } else if (kind < 64) {
                     take(random)
                             .ifPresent(r -> inventory.release(
                                     world.organizationId,
                                     ref(r),
                                     ReleaseReason.values()[random.nextInt(ReleaseReason.values().length)]));
-                } else if (kind < 88) {
+                } else if (kind < 70) {
                     take(random).ifPresent(r -> inventory.consumeReservation(world.organizationId, ref(r)));
-                } else if (kind < 94) {
+                } else if (kind < 74) {
                     take(random).ifPresent(r -> {
                         jdbc.update(
                                 "UPDATE stock_allocation SET expires_at = UTC_TIMESTAMP(6) - INTERVAL 1 SECOND"
@@ -160,12 +215,127 @@ class RandomisedInventoryIT extends InventoryItSupport {
                                 r);
                         expiry.releaseExpired();
                     });
+                } else if (kind < 84) {
+                    adjust(random);
+                } else if (kind < 90) {
+                    decide(random);
+                } else if (kind < 94) {
+                    writeOffExpired();
+                } else if (kind < 97) {
+                    toggleBlock(random);
                 } else {
                     replay(random);
                 }
-            } catch (BusinessRuleException expected) {
-                // short stock, an expired reservation or a reused reference: allowed outcomes, nothing changed
+            } catch (com.bakeflow.shared.error.ForbiddenException unexpected) {
+                throw unexpected;
+            } catch (com.bakeflow.shared.error.BakeFlowException expected) {
+                // short stock, expired reservation or batch, stale version, reused reference, nothing to write off:
+                // allowed outcomes in which nothing changed
             }
+        }
+
+        /** Staff request an adjustment of a random unexpired batch (applied or pending; variants have a cost). */
+        private void adjust(Random random) {
+            Long batch = randomBatch(random, "expires_at > UTC_TIMESTAMP(6)");
+            if (batch == null) {
+                return;
+            }
+            boolean increase = random.nextBoolean();
+            var response = as(
+                    STAFF,
+                    "BRANCH_STAFF",
+                    () -> adjustments.request(
+                            staffCaller(STAFF, "BRANCH_STAFF"),
+                            world.tng.getId(),
+                            new com.bakeflow.inventory.api.dto.AdjustmentRequest(
+                                    batch,
+                                    increase
+                                            ? com.bakeflow.inventory.domain.AdjustmentDirection.INCREASE
+                                            : com.bakeflow.inventory.domain.AdjustmentDirection.DECREASE,
+                                    1 + random.nextInt(9),
+                                    com.bakeflow.inventory.domain.AdjustmentReason.COUNT_CORRECTION,
+                                    "random count")));
+            if ("PENDING".equals(response.status())) {
+                pendingAdjustments.add(new long[] {response.id(), response.version()});
+            }
+        }
+
+        /** A manager approves or rejects a random pending adjustment. */
+        private void decide(Random random) {
+            long[] pending;
+            synchronized (pendingAdjustments) {
+                if (pendingAdjustments.isEmpty()) {
+                    return;
+                }
+                pending = pendingAdjustments.remove(random.nextInt(pendingAdjustments.size()));
+            }
+            var caller = staffCaller(MANAGER, "BRANCH_MANAGER");
+            if (random.nextInt(4) > 0) {
+                as(
+                        MANAGER,
+                        "BRANCH_MANAGER",
+                        () -> adjustments.approve(
+                                caller,
+                                world.tng.getId(),
+                                pending[0],
+                                new com.bakeflow.inventory.api.dto.AdjustmentDecisionRequest(null, pending[1])));
+            } else {
+                as(
+                        MANAGER,
+                        "BRANCH_MANAGER",
+                        () -> adjustments.reject(
+                                caller,
+                                world.tng.getId(),
+                                pending[0],
+                                new com.bakeflow.inventory.api.dto.AdjustmentRejectRequest("not right", pending[1])));
+            }
+        }
+
+        /** Staff write off every expired batch that still has available units. */
+        private void writeOffExpired() {
+            List<Long> expired = jdbc.queryForList(
+                    "SELECT id FROM inventory_batch WHERE organization_id = ? AND branch_id = ?"
+                            + " AND expires_at <= UTC_TIMESTAMP(6) AND qty_available > 0",
+                    Long.class,
+                    world.organizationId,
+                    world.tng.getId());
+            if (!expired.isEmpty()) {
+                as(
+                        STAFF,
+                        "BRANCH_STAFF",
+                        () -> expiryService.writeOff(staffCaller(STAFF, "BRANCH_STAFF"), world.tng.getId(), expired));
+            }
+        }
+
+        /** A manager blocks or unblocks a random batch with stock. */
+        private void toggleBlock(Random random) {
+            Long batch = randomBatch(random, "qty_available + qty_reserved > 0");
+            if (batch == null) {
+                return;
+            }
+            Map<String, Object> row =
+                    jdbc.queryForMap("SELECT status, version FROM inventory_batch WHERE id = ?", batch);
+            var request = new com.bakeflow.inventory.api.dto.BatchStatusRequest(
+                    "random hold", ((Number) row.get("version")).longValue());
+            var caller = staffCaller(MANAGER, "BRANCH_MANAGER");
+            if ("BLOCKED".equals(row.get("status"))) {
+                as(MANAGER, "BRANCH_MANAGER", () -> expiryService.unblock(caller, world.tng.getId(), batch, request));
+            } else {
+                as(MANAGER, "BRANCH_MANAGER", () -> expiryService.block(caller, world.tng.getId(), batch, request));
+            }
+        }
+
+        private Long randomBatch(Random random, String condition) {
+            List<Long> ids = jdbc.queryForList(
+                    "SELECT id FROM inventory_batch WHERE organization_id = ? AND branch_id = ? AND " + condition,
+                    Long.class,
+                    world.organizationId,
+                    world.tng.getId());
+            return ids.isEmpty() ? null : ids.get(random.nextInt(ids.size()));
+        }
+
+        private com.bakeflow.auth.AuthenticatedStaff staffCaller(long staffId, String role) {
+            return new com.bakeflow.auth.AuthenticatedStaff(staffId, world.organizationId, role, 0, false);
         }
 
         private void allocate(Random random, AllocationPurpose purpose, String id) {
