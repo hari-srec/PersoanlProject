@@ -1,6 +1,6 @@
 # BakeFlow – Inventory Workflows (3.4 + 3.5)
 
-> **Status:** Designed 08-Dec-2026 · **API:** [inventory-api.md](../04-api-documentation/inventory-api.md) · **Decisions:** ADR-062 – 065
+> **Status:** Implemented 08-Dec-2026 · **API:** [inventory-api.md](../04-api-documentation/inventory-api.md) · **Decisions:** ADR-062 – 065
 
 ## 1. Receive Stock (FR-BR-05)
 

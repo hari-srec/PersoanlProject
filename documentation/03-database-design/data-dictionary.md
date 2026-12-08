@@ -756,7 +756,7 @@ Constraints: `uk_product_image_storage_key`, `fk_product_image_org_product`, `ck
 
 ## 7. Module: inventory (3.4 – 3.5)
 
-> **Status:** Designed 08-Dec-2026 (migrations `V202612081100` – `V202612081130`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
+> **Status:** Implemented 08-Dec-2026 (migrations `V202612081100` – `V202612081130`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
 
 ### 7.1 ER diagram
 

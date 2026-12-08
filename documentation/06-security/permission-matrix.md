@@ -134,7 +134,7 @@ Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned ac
 
 ## 7. Module 3.4 – Inventory Permissions
 
-**Status: Designed 08-Dec-2026 (owner decision OQ-60).** Seeded by `V202612081125__inventory_seed_permissions.sql`. Branch-scoped: branch roles only in their assigned active branches (ADR-048). SUPER_ADMIN has none (no organization context). Allocation and reservations have no HTTP endpoint; billing (3.8) and orders (3.10) call `InventoryApi` behind their own permissions.
+**Status: Implemented 08-Dec-2026 (owner decision OQ-60).** Seeded by `V202612081125__inventory_seed_permissions.sql`. Branch-scoped: branch roles only in their assigned active branches (ADR-048). SUPER_ADMIN has none (no organization context). Allocation and reservations have no HTTP endpoint; billing (3.8) and orders (3.10) call `InventoryApi` behind their own permissions.
 
 | Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |------------|-------------|:-:|:-:|:-:|:-:|
