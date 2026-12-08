@@ -41,6 +41,9 @@ public class StockAllocation extends BaseEntity implements OrganizationOwned {
     @Column(name = "request_hash", nullable = false, updatable = false, length = 64, columnDefinition = "char(64)")
     private String requestHash;
 
+    @Column(name = "total_quantity", nullable = false, updatable = false)
+    private int totalQuantity;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 10)
     private AllocationStatus status;
@@ -128,6 +131,11 @@ public class StockAllocation extends BaseEntity implements OrganizationOwned {
 
     public String getRequestHash() {
         return requestHash;
+    }
+
+    /** Units of all lines together (ADR-065): the check for the unlocked item read. */
+    public int getTotalQuantity() {
+        return totalQuantity;
     }
 
     public AllocationStatus getStatus() {

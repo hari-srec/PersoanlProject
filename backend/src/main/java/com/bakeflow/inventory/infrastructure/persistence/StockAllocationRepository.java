@@ -26,9 +26,10 @@ public interface StockAllocationRepository extends Repository<StockAllocation, L
     @Modifying(flushAutomatically = true)
     @Query(
             value = "INSERT IGNORE INTO stock_allocation (organization_id, branch_id, purpose, reference_type,"
-                    + " reference_id, request_hash, status, expires_at, created_at, created_by, updated_at,"
-                    + " updated_by, version) VALUES (:organizationId, :branchId, :purpose, :referenceType,"
-                    + " :referenceId, :requestHash, :status, :expiresAt, :now, :actor, :now, :actor, 0)",
+                    + " reference_id, request_hash, total_quantity, status, expires_at, created_at, created_by,"
+                    + " updated_at, updated_by, version) VALUES (:organizationId, :branchId, :purpose,"
+                    + " :referenceType, :referenceId, :requestHash, :totalQuantity, :status, :expiresAt, :now,"
+                    + " :actor, :now, :actor, 0)",
             nativeQuery = true)
     int insertIfAbsent(
             @Param("organizationId") long organizationId,
@@ -37,10 +38,18 @@ public interface StockAllocationRepository extends Repository<StockAllocation, L
             @Param("referenceType") String referenceType,
             @Param("referenceId") String referenceId,
             @Param("requestHash") String requestHash,
+            @Param("totalQuantity") int totalQuantity,
             @Param("status") String status,
             @Param("expiresAt") @Nullable Instant expiresAt,
             @Param("now") Instant now,
             @Param("actor") String actor);
+
+    /**
+     * Plain read (no lock): the replay shortcut at the start of an allocation. A missed row (older snapshot) is caught
+     * by the idempotent header insert later.
+     */
+    Optional<StockAllocation> findByOrganizationIdAndReferenceTypeAndReferenceId(
+            Long organizationId, String referenceType, String referenceId);
 
     /** Locking read ({@code FOR UPDATE}) for state changes (release, consume, extend) and the new-allocation path. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

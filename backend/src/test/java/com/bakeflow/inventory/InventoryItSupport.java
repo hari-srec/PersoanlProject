@@ -11,6 +11,9 @@ public abstract class InventoryItSupport extends CatalogItSupport {
     @Autowired
     protected TestStock stock;
 
+    @Autowired
+    protected InventoryApi inventory;
+
     /** A priced, taxed variant switched on at T. Nagar (and Anna Nagar) of the world. */
     protected TestCatalog.Item stockedItem(BranchWorld world, String name) {
         TestCatalog.Item item = catalog.item(world.organizationId, name, true);

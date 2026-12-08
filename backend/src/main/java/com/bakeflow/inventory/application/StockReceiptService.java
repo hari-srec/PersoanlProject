@@ -24,6 +24,7 @@ import com.bakeflow.shared.error.BusinessRuleException;
 import com.bakeflow.shared.error.ResourceNotFoundException;
 import com.bakeflow.shared.security.CurrentActorProvider;
 import com.bakeflow.shared.time.BusinessTime;
+import com.bakeflow.shared.transaction.TransactionRetry;
 import com.bakeflow.shared.web.CorrelationId;
 import java.time.Clock;
 import java.time.Duration;
@@ -34,7 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Stock receipt (FR-BR-05, inventory-api.md §3): a new batch with a server batch number, one {@code RECEIPT_IN}
@@ -63,6 +63,7 @@ public class StockReceiptService {
     private final OrganizationSettingsApi settings;
     private final CurrentActorProvider actors;
     private final AuditRecorder audit;
+    private final TransactionRetry retry;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
@@ -75,6 +76,7 @@ public class StockReceiptService {
             OrganizationSettingsApi settings,
             CurrentActorProvider actors,
             AuditRecorder audit,
+            TransactionRetry retry,
             Clock clock) {
         this.batches = batches;
         this.movements = movements;
@@ -84,11 +86,16 @@ public class StockReceiptService {
         this.settings = settings;
         this.actors = actors;
         this.audit = audit;
+        this.retry = retry;
         this.clock = clock;
     }
 
-    @Transactional
+    /** One transaction with deadlock retry (ADR-064): a failed attempt is rolled back, so a retry is safe. */
     public BatchResponse receive(AuthenticatedStaff caller, long branchId, ReceiptRequest request) {
+        return retry.inTransaction("inventory.receive", () -> doReceive(caller, branchId, request));
+    }
+
+    private BatchResponse doReceive(AuthenticatedStaff caller, long branchId, ReceiptRequest request) {
         long organizationId = scope.organizationOf(caller);
         BranchRef branch = scope.activeBranchOf(organizationId, branchId);
         Instant now = clock.instant();

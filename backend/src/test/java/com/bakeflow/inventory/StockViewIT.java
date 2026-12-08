@@ -13,7 +13,6 @@ import com.bakeflow.organization.OrganizationApi;
 import com.bakeflow.shared.security.CurrentActor;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -162,8 +161,8 @@ class StockViewIT extends InventoryItSupport {
 
     private void apply(InventoryBatch batch, MovementKind kind, int quantity) {
         tx.executeWithoutResult(s -> {
-            InventoryBatch locked = batches.lockAllByIds(world.organizationId, List.of(batch.getId()))
-                    .getFirst();
+            InventoryBatch locked =
+                    batches.lockById(world.organizationId, batch.getId()).orElseThrow();
             locked.apply(kind, quantity);
             movements.save(StockMovement.of(
                     locked,
@@ -177,8 +176,9 @@ class StockViewIT extends InventoryItSupport {
         if (kind == MovementKind.RESERVE) {
             jdbc.update(
                     "INSERT INTO stock_allocation (organization_id, branch_id, purpose, reference_type,"
-                            + " reference_id, request_hash, status, expires_at, created_at, created_by, updated_at,"
-                            + " updated_by) VALUES (?, ?, 'ONLINE', 'TEST', ?, ?, 'RESERVED',"
+                            + " reference_id, request_hash, total_quantity, status, expires_at, created_at, created_by,"
+                            + " updated_at, updated_by) VALUES (?, ?, 'ONLINE', 'TEST', ?, ?, " + quantity
+                            + ", 'RESERVED',"
                             + " UTC_TIMESTAMP(6) + INTERVAL 15 MINUTE, UTC_TIMESTAMP(6), 'SYSTEM', UTC_TIMESTAMP(6),"
                             + " 'SYSTEM')",
                     world.organizationId,
@@ -190,8 +190,9 @@ class StockViewIT extends InventoryItSupport {
         } else if (kind == MovementKind.SALE_OUT) {
             jdbc.update(
                     "INSERT INTO stock_allocation (organization_id, branch_id, purpose, reference_type,"
-                            + " reference_id, request_hash, status, created_at, created_by, updated_at, updated_by)"
-                            + " VALUES (?, ?, 'COUNTER', 'TEST', ?, ?, 'SOLD', UTC_TIMESTAMP(6), 'SYSTEM',"
+                            + " reference_id, request_hash, total_quantity, status, created_at, created_by, updated_at,"
+                            + " updated_by) VALUES (?, ?, 'COUNTER', 'TEST', ?, ?, " + quantity + ", 'SOLD',"
+                            + " UTC_TIMESTAMP(6), 'SYSTEM',"
                             + " UTC_TIMESTAMP(6), 'SYSTEM')",
                     world.organizationId,
                     world.tng.getId(),

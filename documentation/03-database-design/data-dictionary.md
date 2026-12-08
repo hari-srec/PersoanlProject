@@ -756,7 +756,7 @@ Constraints: `uk_product_image_storage_key`, `fk_product_image_org_product`, `ck
 
 ## 7. Module: inventory (3.4 – 3.5)
 
-> **Status:** Designed 08-Dec-2026 (migrations `V202612081100` – `V202612081125`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
+> **Status:** Designed 08-Dec-2026 (migrations `V202612081100` – `V202612081130`). Decisions: [ADR-062](../02-system-design/design-decisions.md#adr-062--inventory-batch-model-quantity-identity-statuses-fixed-dates-server-batch-numbers) – [ADR-065](../02-system-design/design-decisions.md#adr-065--inventoryapi-allocation-idempotency-per-reference-reservations). API: [inventory-api.md](../04-api-documentation/inventory-api.md).
 
 ### 7.1 ER diagram
 
@@ -810,7 +810,7 @@ For every batch, and for the deltas of every ledger row:
 | `status` | `VARCHAR(20)` | N | `ACTIVE` | `ACTIVE`, `DEPLETED`, `EXPIRED`, `BLOCKED` (ADR-062) |
 | standard mutable columns | | | | `version` = optimistic lock (ADR-008) |
 
-Constraints: `uk_inventory_batch_branch_id_batch_number`, `uk_inventory_batch_organization_id_id`, `fk_inventory_batch_org_branch` (→ `branch(organization_id, id)`), `fk_inventory_batch_org_variant` (→ `product_variant(organization_id, id)`), `ck_inventory_batch_number_format` (`^[A-Z]{3}-[0-9]{6}-[0-9]{4}$`), `ck_inventory_batch_source`, `ck_inventory_batch_status`, `ck_inventory_batch_supplier_lot`, `ck_inventory_batch_dates` (`expires_at > manufactured_at`), `ck_inventory_batch_quantities` (all ≥ 0 except adjusted; received > 0), `ck_inventory_batch_identity`, `ck_inventory_batch_depleted_empty` (`DEPLETED` ⇒ available = reserved = 0). Indexes: `idx_inventory_batch_fefo (organization_id, branch_id, variant_id, expires_at)` (allocation, ADR-064), `idx_inventory_batch_expiry (organization_id, branch_id, expires_at)` (expiring list).
+Constraints: `uk_inventory_batch_branch_id_batch_number`, `uk_inventory_batch_organization_id_id`, `fk_inventory_batch_org_branch` (→ `branch(organization_id, id)`), `fk_inventory_batch_org_variant` (→ `product_variant(organization_id, id)`), `ck_inventory_batch_number_format` (`^[A-Z]{3}-[0-9]{6}-[0-9]{4}$`), `ck_inventory_batch_source`, `ck_inventory_batch_status`, `ck_inventory_batch_supplier_lot`, `ck_inventory_batch_dates` (`expires_at > manufactured_at`), `ck_inventory_batch_quantities` (all ≥ 0 except adjusted; received > 0), `ck_inventory_batch_identity`, `ck_inventory_batch_depleted_empty` (`DEPLETED` ⇒ available = reserved = 0). Indexes: `idx_inventory_batch_fefo (organization_id, branch_id, variant_id, expires_at)` (non-locking candidate read of an allocation; rows are then locked by primary key, ADR-064), `idx_inventory_batch_expiry (organization_id, branch_id, expires_at)` (expiring list).
 
 ### inventory_batch_sequence
 
@@ -856,13 +856,14 @@ One allocation or reservation per reference (ADR-065).
 | `purpose` | `VARCHAR(10)` | N | `COUNTER` or `ONLINE` |
 | `reference_type`, `reference_id` | `VARCHAR(30)`, `VARCHAR(64)` | N | Caller's document; unique per organization |
 | `request_hash` | `CHAR(64)` | N | SHA-256 (hex) of the canonical request; a replay must match |
+| `total_quantity` | `INT` | N | Units of all lines (`> 0`); release/consume check the unlocked item read against it (ADR-064) |
 | `status` | `VARCHAR(10)` | N | `SOLD` (COUNTER); `RESERVED`, `RELEASED`, `CONSUMED` (ONLINE) |
 | `expires_at` | `DATETIME(6)` | Y | Reservation expiry (ONLINE only) |
 | `release_reason` | `VARCHAR(20)` | Y | `CANCELLED`, `PAYMENT_FAILED`, `EXPIRED`, `NO_SHOW`, `OTHER` when released |
 | `closed_at` | `DATETIME(6)` | Y | When released or consumed |
 | standard mutable columns | | | |
 
-Constraints: `uk_stock_allocation_reference (organization_id, reference_type, reference_id)`, `uk_stock_allocation_organization_id_id`, `fk_stock_allocation_org_branch`, `ck_stock_allocation_purpose_status` (COUNTER ⇒ SOLD without expiry; ONLINE ⇒ RESERVED/RELEASED/CONSUMED with expiry), `ck_stock_allocation_release_reason` (only when RELEASED), `ck_stock_allocation_hash`. Index `(status, expires_at)` for the release job.
+Constraints: `uk_stock_allocation_reference (organization_id, reference_type, reference_id)`, `uk_stock_allocation_organization_id_id`, `fk_stock_allocation_org_branch`, `ck_stock_allocation_purpose_status` (COUNTER ⇒ SOLD without expiry; ONLINE ⇒ RESERVED/RELEASED/CONSUMED with expiry), `ck_stock_allocation_release_reason` (only when RELEASED), `ck_stock_allocation_hash`, `ck_stock_allocation_total_quantity`. Index `(status, expires_at)` for the release job.
 
 ### stock_allocation_item
 
@@ -933,5 +934,6 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612081115` | `V202612081115__inventory_create_stock_allocation.sql` | inventory | Creates `stock_allocation` |
 | `202612081120` | `V202612081120__inventory_create_stock_allocation_item.sql` | inventory | Creates `stock_allocation_item` |
 | `202612081125` | `V202612081125__inventory_seed_permissions.sql` | inventory | Seeds `INVENTORY_BATCH_VIEW`, `INVENTORY_STOCK_RECEIVE` and grants |
+| `202612081130` | `V202612081130__inventory_add_allocation_total_quantity.sql` | inventory | Adds `stock_allocation.total_quantity` (ADR-064) |
 
 Test-only: `V202612061601__test_create_test_widget.sql`, `V202612071301__test_seed_test_organization.sql` (`src/test/resources/db/testmigration`).

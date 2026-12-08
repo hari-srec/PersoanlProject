@@ -353,8 +353,9 @@ class InventoryMigrationsIT {
     private int insertAllocation(
             String ref, String purpose, String status, String expiresAt, String reason, String closedAt) {
         return jdbc.update("INSERT INTO stock_allocation (organization_id, branch_id, purpose, reference_type,"
-                + " reference_id, request_hash, status, expires_at, release_reason, closed_at" + STD + ") VALUES ("
-                + orgId + ", " + branchId + ", " + purpose + ", 'TEST', '" + ref + "', " + HASH + ", " + status
+                + " reference_id, request_hash, total_quantity, status, expires_at, release_reason, closed_at" + STD
+                + ") VALUES (" + orgId + ", " + branchId + ", " + purpose + ", 'TEST', '" + ref + "', " + HASH
+                + ", 1, " + status
                 + ", " + expiresAt + ", " + reason + ", " + closedAt + NOW + ")");
     }
 

@@ -23,11 +23,12 @@ sequenceDiagram
 
 ## 2. Counter Sale Allocation (FR-BR-08, used by 3.8)
 
-1. Billing calls `InventoryApi.allocate(COUNTER, reference INVOICE/…, lines)` inside its bill transaction.
-2. The header row is inserted (`INSERT IGNORE`). If the reference exists, the stored result is returned (or `422` if the request differs).
-3. Lines are processed in **variant ID order**. Per variant, sellable batches (`ACTIVE`, `qty_available > 0`, `expires_at > now`) are locked `FOR UPDATE` in `expires_at, id` order.
-4. The plan takes units FEFO across batches. If any line is short → `409 INVENTORY_INSUFFICIENT_STOCK`; the transaction rolls back and nothing changes.
-5. Each touched batch: available − q, sold + q, one `SALE_OUT` row; batch becomes `DEPLETED` when empty. Allocation items record batch and quantity per line.
+1. Billing calls `InventoryApi.allocate(COUNTER, reference INVOICE/…, lines)` inside its bill transaction (or alone: then `TransactionRetry` opens one).
+2. Replay shortcut: if the reference already exists, the stored result is returned (or `422` if the request differs).
+3. (a) Candidate batch IDs for all requested variants are read **without a lock** (`ACTIVE`, `qty_available > 0`, `expires_at > now`).
+4. (b) Each candidate is locked **by primary key in ascending ID order**; (c) re-validated after locking (status, expiry, quantity).
+5. (d) FEFO in memory: per variant by expiry, then ID. If any line is short → `409 INVENTORY_INSUFFICIENT_STOCK`; nothing was written.
+6. With all batch locks held: header (`INSERT IGNORE`, idempotent), one `SALE_OUT` row per touched batch, allocation items. A batch becomes `DEPLETED` when empty.
 
 ## 3. Online Reservation Lifecycle (BR-09, BR-10, used by 3.10)
 
@@ -52,8 +53,9 @@ stateDiagram-v2
 |-----------|---------|
 | Two cashiers take the last unit | One succeeds; the other waits on the row lock, then sees 0 and gets `409 INVENTORY_INSUFFICIENT_STOCK` |
 | 20 parallel allocations over limited stock | Total sold ≤ stock; no negative quantity (lock + CHECK) |
-| Two multi-variant requests in opposite line order | No deadlock: both lock in variant ID order (ADR-064) |
-| The same reference sent twice at once | The second waits on the header insert, then returns the first result |
+| Two multi-variant requests in opposite line order | No deadlock: every path locks batches by primary key in ascending ID order (ADR-064) |
+| A deadlock or lock-wait timeout anyway | The whole transaction is retried up to 3 times at the outermost boundary; logged and counted (`bakeflow.transaction.retries`) |
+| The same reference sent twice at once | The second waits on the first one's batch locks or header, then returns the first result |
 | Allocation while the expiry job has not run | Expired batch excluded by `expires_at > now` (ADR-013) |
 
 ## 5. Ledger Reconciliation (NFR-22)

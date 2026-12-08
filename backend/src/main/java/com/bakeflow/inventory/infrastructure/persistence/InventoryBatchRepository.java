@@ -1,12 +1,10 @@
 package com.bakeflow.inventory.infrastructure.persistence;
 
 import com.bakeflow.inventory.domain.InventoryBatch;
-import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -21,26 +19,38 @@ public interface InventoryBatchRepository extends Repository<InventoryBatch, Lon
     Optional<InventoryBatch> findByIdAndOrganizationId(Long id, Long organizationId);
 
     /**
-     * Sellable batches of one variant at one branch, locked {@code FOR UPDATE} in FEFO order (ADR-064): active, with
-     * available units, expiring after {@code limit} (now, or now + online cut-off).
+     * Step (a) of an allocation (ADR-064): IDs of the batches that look sellable, <b>without locking</b>, ascending.
+     * The caller then locks them by primary key in this order and re-validates each one. A batch received after this
+     * read is skipped by this allocation (correct, only slightly sub-optimal).
      */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select b from InventoryBatch b where b.organizationId = :organizationId and b.branchId = :branchId"
-            + " and b.variantId = :variantId and b.status = com.bakeflow.inventory.domain.BatchStatus.ACTIVE"
-            + " and b.available > 0 and b.expiresAt > :limit order by b.expiresAt, b.id")
-    List<InventoryBatch> lockSellable(
+    @Query("select b.id from InventoryBatch b where b.organizationId = :organizationId and b.branchId = :branchId"
+            + " and b.variantId in :variantIds and b.status = com.bakeflow.inventory.domain.BatchStatus.ACTIVE"
+            + " and b.available > 0 and b.expiresAt > :limit order by b.id")
+    List<Long> findCandidateIds(
             @Param("organizationId") Long organizationId,
             @Param("branchId") Long branchId,
-            @Param("variantId") Long variantId,
+            @Param("variantIds") Collection<Long> variantIds,
             @Param("limit") Instant limit);
 
-    /** Batches by ID, locked {@code FOR UPDATE} in the global order variant, expiry, ID (ADR-064). */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select b from InventoryBatch b where b.organizationId = :organizationId and b.id in :ids"
-            + " order by b.variantId, b.expiresAt, b.id")
-    List<InventoryBatch> lockAllByIds(@Param("organizationId") Long organizationId, @Param("ids") Collection<Long> ids);
+    /**
+     * One batch locked {@code FOR UPDATE} through the <b>primary key only</b> (ADR-064). Every path that changes
+     * quantities locks batches with this method, in ascending ID order. A condition on {@code organization_id} in SQL
+     * could make MySQL lock through the unique {@code (organization_id, id)} index, whose entries ledger inserts read
+     * with a shared foreign-key lock (a deadlock found by RandomisedInventoryIT); the organization is checked after
+     * locking instead.
+     */
+    default Optional<InventoryBatch> lockById(Long organizationId, Long id) {
+        return lockByPrimaryKey(id).filter(b -> b.getOrganizationId().equals(organizationId));
+    }
 
-    /** Units {@link #lockSellable} would offer, without locking (display only). */
+    /**
+     * {@code SELECT … WHERE id = ? FOR UPDATE}: an equality on the primary key locks only the clustered row. Use
+     * {@link #lockById}, which also checks the organization (ADR-049).
+     */
+    @Query(value = "SELECT * FROM inventory_batch WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<InventoryBatch> lockByPrimaryKey(@Param("id") Long id);
+
+    /** Units an allocation could take now, without locking (display only). */
     @Query("select coalesce(sum(b.available), 0) from InventoryBatch b where b.organizationId = :organizationId"
             + " and b.branchId = :branchId and b.variantId = :variantId"
             + " and b.status = com.bakeflow.inventory.domain.BatchStatus.ACTIVE and b.expiresAt > :limit")

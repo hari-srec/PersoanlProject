@@ -94,11 +94,11 @@ Allocation, reservation, release and consumption have **no HTTP endpoint** in 3.
 
 ## 6. Published API for Other Modules (InventoryApi)
 
-`com.bakeflow.inventory.InventoryApi` (module root). Every method joins the caller's transaction (ADR-065); the caller owns deadlock retries (ADR-064, TD-26) and checks sellability and pricing through `CatalogApi`.
+`com.bakeflow.inventory.InventoryApi` (module root). Writes run in a new transaction with deadlock retry, or join the caller's transaction when one is active; then the caller's boundary retries (`TransactionRetry`, ADR-064). Callers check sellability and pricing through `CatalogApi`.
 
 | Method | Effect |
 |--------|--------|
-| `allocate(AllocationRequest)` | `AllocationRequest(organizationId, branchId, purpose COUNTER\|ONLINE, StockReference(type, id), lines[variantId, quantity])`. FEFO across sellable batches (ADR-064). **COUNTER** sells now (`SALE_OUT`, status `SOLD`). **ONLINE** reserves (`RESERVE`, status `RESERVED`, expires after `checkout_reservation_minutes`), excluding batches inside the online cut-off. All-or-nothing; idempotent per reference. Returns `AllocationResult` |
+| `allocate(AllocationRequest)` | `AllocationRequest(organizationId, branchId, purpose COUNTER\|ONLINE, StockReference(type, id), lines[variantId, quantity])`. FEFO across sellable batches; batches locked by primary key in ascending ID order (ADR-064). **COUNTER** sells now (`SALE_OUT`, status `SOLD`). **ONLINE** reserves (`RESERVE`, status `RESERVED`, expires after `checkout_reservation_minutes`), excluding batches inside the online cut-off. All-or-nothing; idempotent per reference. Returns `AllocationResult` |
 | `release(organizationId, reference, ReleaseReason)` | `RESERVED → RELEASED`; reserved units back to available (`RESERVATION_RELEASE`, BR-10). Repeat → current state, no change |
 | `consumeReservation(organizationId, reference)` | `RESERVED → CONSUMED`; reserved → sold (`RESERVED_SALE_OUT`, AS-14). Needs an unexpired reservation (OQ-58, strict) and unexpired batches |
 | `extendReservation(organizationId, reference, Instant until)` | Moves the expiry later (after payment, AS-38) |
