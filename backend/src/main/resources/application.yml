@@ -5,6 +5,10 @@
 spring:
   application:
     name: bakeflow
+  autoconfigure:
+    # Spring Modulith "moments" is unused; its auto-configuration enables @Scheduled globally, which would bypass
+    # bakeflow.jobs.enabled (shared.config.SchedulingConfig, ADR-069). Scheduling is ours to switch.
+    exclude: org.springframework.modulith.moments.autoconfigure.MomentsAutoConfiguration
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

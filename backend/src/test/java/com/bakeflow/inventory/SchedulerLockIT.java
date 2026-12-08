@@ -21,9 +21,21 @@ class SchedulerLockIT extends InventoryItSupport {
     @Autowired
     ReservationExpiryJob job;
 
+    /** Expires the lock rather than deleting the row (ShedLock only updates rows it has created once). */
     @AfterEach
     void freeLock() {
-        jdbc.update("DELETE FROM shedlock WHERE name = ?", LOCK);
+        jdbc.update("UPDATE shedlock SET lock_until = UTC_TIMESTAMP(3) - INTERVAL 1 SECOND WHERE name = ?", LOCK);
+    }
+
+    @Autowired
+    org.springframework.context.ApplicationContext context;
+
+    /** bakeflow.jobs.enabled=false really switches scheduling off: no scheduled-annotation processor exists. */
+    @Test
+    void noScheduledJobsRunInTests() {
+        assertThat(context.getBeansOfType(
+                        org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor.class))
+                .isEmpty();
     }
 
     @Test
@@ -43,10 +55,11 @@ class SchedulerLockIT extends InventoryItSupport {
                         + " WHERE organization_id = ? AND reference_id = 'locked'",
                 world.organizationId);
 
-        jdbc.update("DELETE FROM shedlock WHERE name = ?", LOCK);
         jdbc.update(
                 "INSERT INTO shedlock (name, lock_until, locked_at, locked_by)"
-                        + " VALUES (?, UTC_TIMESTAMP(3) + INTERVAL 5 MINUTE, UTC_TIMESTAMP(3), 'other-instance')",
+                        + " VALUES (?, UTC_TIMESTAMP(3) + INTERVAL 5 MINUTE, UTC_TIMESTAMP(3), 'other-instance')"
+                        + " ON DUPLICATE KEY UPDATE lock_until = VALUES(lock_until), locked_at = VALUES(locked_at),"
+                        + " locked_by = VALUES(locked_by)",
                 LOCK);
         job.releaseExpiredReservations();
         assertThat(status(world.organizationId))

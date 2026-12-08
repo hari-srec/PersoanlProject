@@ -128,6 +128,12 @@ public class AllocationService implements InventoryApi {
             List<StockAllocationItem> taken = itemsOf(allocation);
             List<InventoryBatch> locked = lockBatchesOf(allocation, taken);
             for (InventoryBatch batch : locked) {
+                if (batch.getStatus() == BatchStatus.BLOCKED) {
+                    throw new BusinessRuleException(
+                            InventoryErrorCode.BATCH_BLOCKED,
+                            "Batch " + batch.getBatchNumber()
+                                    + " is blocked (quality hold); it cannot be handed over.");
+                }
                 if (batch.isExpiredAt(now)) {
                     throw new BusinessRuleException(
                             InventoryErrorCode.BATCH_EXPIRED,

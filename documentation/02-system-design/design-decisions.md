@@ -948,6 +948,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 | `inventory.adjustment-expiry` | every 15 min | 10 min / 30 s | Expire adjustments pending for 48 h (ADR-066) |
 | `auth.session-purge` | daily 03:30 IST | 30 min / 1 min | Delete staff sessions and their refresh tokens **30 days** after expiry or revocation (OQ-65, TD-14), in chunks of 500 |
 
+- **Scheduling switch:** `@EnableScheduling` comes only from `shared.config.SchedulingConfig` (off with `bakeflow.jobs.enabled=false`). Spring Modulith's unused *moments* auto-configuration also enables scheduling by default; it is excluded in `application.yml` (found in 3.6, when the job lock showed scheduled runs inside tests). `SchedulerLockIT` proves no scheduler exists in tests and `SchedulingConfigTest` that it does by default. Tests that touch ShedLock rows expire them (`lock_until` in the past) instead of deleting them, because ShedLock only updates rows it has created once.
 - **Consequences:** ✅ Safe with several instances; personal session data (IP, browser) is not kept longer than 30 days after a session ends.
 
 ---
