@@ -19,7 +19,12 @@ import com.bakeflow.catalog.infrastructure.persistence.VariantPriceRepository;
 import com.bakeflow.shared.time.BusinessTime;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -99,6 +104,23 @@ public class CatalogQueryService implements CatalogApi {
         return variants.findByIdAndOrganizationId(variantId, organizationId)
                 .flatMap(variant -> products.findByIdAndOrganizationId(variant.getProductId(), organizationId)
                         .map(product -> info(variant, product)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, VariantInfo> variantInfos(long organizationId, Collection<Long> variantIds) {
+        if (variantIds.isEmpty()) {
+            return Map.of();
+        }
+        List<ProductVariant> found = variants.findAllByOrganizationIdAndIdIn(organizationId, variantIds);
+        Map<Long, Product> productsById = products
+                .findAllByOrganizationIdAndIdIn(
+                        organizationId,
+                        found.stream().map(ProductVariant::getProductId).collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        return found.stream()
+                .collect(Collectors.toMap(ProductVariant::getId, v -> info(v, productsById.get(v.getProductId()))));
     }
 
     @Override

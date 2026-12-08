@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -355,6 +356,20 @@ class InventoryMigrationsIT {
                 + " reference_id, request_hash, status, expires_at, release_reason, closed_at" + STD + ") VALUES ("
                 + orgId + ", " + branchId + ", " + purpose + ", 'TEST', '" + ref + "', " + HASH + ", " + status
                 + ", " + expiresAt + ", " + reason + ", " + closedAt + NOW + ")");
+    }
+
+    /**
+     * Raw rows inserted here have no balancing ledger rows; remove them so the reconciliation of the other inventory
+     * tests (which checks every batch) stays meaningful.
+     */
+    @AfterEach
+    void removeRawRows() {
+        for (long organization : new long[] {orgId, otherOrgId}) {
+            jdbc.update("DELETE FROM stock_allocation_item WHERE organization_id = ?", organization);
+            jdbc.update("DELETE FROM stock_allocation WHERE organization_id = ?", organization);
+            jdbc.update("DELETE FROM stock_movement WHERE organization_id = ?", organization);
+            jdbc.update("DELETE FROM inventory_batch WHERE organization_id = ?", organization);
+        }
     }
 
     private static void assertCheckViolated(ThrowingCallable insert, String constraint) {

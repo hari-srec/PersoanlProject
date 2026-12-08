@@ -15,6 +15,9 @@ spring:
 
 # Test-only auth values (not a default: src/test only). Tests create their own staff, so no bootstrap.
 bakeflow:
+  # Scheduled jobs off: tests call job methods directly (ADR-065), so nothing runs behind a test's back.
+  jobs:
+    enabled: false
   auth:
     jwt:
       secret: //Epz/gQsqE57vABlYaCgcV0oFQ22i4MyM+XAMNGOA1FgszXmeKX4lr0Z5Moe76Y

@@ -32,6 +32,8 @@ public interface ProductVariantRepository extends Repository<ProductVariant, Lon
 
     List<ProductVariant> findAllByOrganizationId(Long organizationId);
 
+    List<ProductVariant> findAllByOrganizationIdAndIdIn(Long organizationId, Collection<Long> ids);
+
     boolean existsByOrganizationIdAndSku(Long organizationId, String sku);
 
     boolean existsByProductIdAndName(Long productId, String name);

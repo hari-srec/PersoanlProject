@@ -138,6 +138,7 @@ public class BranchCatalogService {
                             category.getId(),
                             category.getName(),
                             product.getFoodType(),
+                            product.getDefaultShelfLifeHours(),
                             price,
                             price != null && ratedHsnCodes.contains(product.getHsnCodeId()),
                             row != null && row.isAvailablePos(),

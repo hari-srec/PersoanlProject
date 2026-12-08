@@ -2,6 +2,8 @@ package com.bakeflow.catalog;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -21,6 +23,9 @@ public interface CatalogApi {
     boolean isSoldAt(long organizationId, long branchId, long variantId, SalesChannel channel, Instant at);
 
     Optional<VariantInfo> variantInfo(long organizationId, long variantId);
+
+    /** {@link #variantInfo} for several variants in one look-up; unknown IDs are left out of the map. */
+    Map<Long, VariantInfo> variantInfos(long organizationId, Collection<Long> variantIds);
 
     /** Standard unit cost in force at {@code at} (wastage, margins); never sent to clients without the permission. */
     Optional<BigDecimal> standardCostAt(long organizationId, long variantId, Instant at);

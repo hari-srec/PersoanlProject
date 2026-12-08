@@ -98,7 +98,7 @@
 
 ## 7. Branch Catalog (Availability)
 
-`GET /branches/{branchId}/catalog?availableOnly=false` → `[BranchCatalogItemResponse]`: `{ "variantId", "sku", "productId", "productName", "variantName", "categoryId", "categoryName", "foodType", "currentPrice", "sellable", "availablePos", "availableOnline", "lowStockThreshold", "version" }` for every **active** variant of active products, sorted by category order, product, variant. `sellable` = has a current price and its HSN code has a current GST rate. Branch roles see only their assigned active branches (ADR-048).
+`GET /branches/{branchId}/catalog?availableOnly=false` → `[BranchCatalogItemResponse]`: `{ "variantId", "sku", "productId", "productName", "variantName", "categoryId", "categoryName", "foodType", "defaultShelfLifeHours", "currentPrice", "sellable", "availablePos", "availableOnline", "lowStockThreshold", "version" }` for every **active** variant of active products, sorted by category order, product, variant. `sellable` = has a current price and its HSN code has a current GST rate. Branch roles see only their assigned active branches (ADR-048).
 
 `PUT /branches/{branchId}/catalog/variants/{variantId}` `{ "availablePos": true, "availableOnline": false, "lowStockThreshold": 5, "version": null }` (`version` `null` for the first setting, then the row version). Turning on POS or online availability for a variant **without a current price or current GST rate** → `409 CATALOG_VARIANT_NOT_SELLABLE` (owner decision OQ-55). Inactive variant/product → `409 CATALOG_VARIANT_INACTIVE`. Permission: ORG_ADMIN (all branches) and BRANCH_MANAGER (own active branches).
 
@@ -117,6 +117,7 @@
 | `pricingAt(organizationId, variantId, Instant at)` | `Optional<VariantPricing>`: SKU, names, GST-inclusive `unitPrice` at `at`, `gstRate` and `hsnCode` in force on the **IST date** of `at`, `active` | billing (3.8), orders (3.10) |
 | `isSoldAt(organizationId, branchId, variantId, SalesChannel)` | `boolean`: active variant/product, availability row on for the channel, sellable at that moment | POS (3.8), storefront (3.9) |
 | `variantInfo(organizationId, variantId)` | `Optional<VariantInfo>`: `defaultShelfLifeHours`, `storageType`, `foodType`, names, `active` | inventory (3.4), production (3.7) |
+| `variantInfos(organizationId, Collection<Long> variantIds)` | `Map<Long, VariantInfo>` (unknown IDs left out): one look-up for lists | inventory views (3.4) |
 | `standardCostAt(organizationId, variantId, Instant at)` | `Optional<BigDecimal>` | wastage (3.13), margins (3.12) |
 
 ## 10. Error Codes
