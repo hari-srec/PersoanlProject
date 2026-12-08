@@ -6,8 +6,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Enables {@code @Scheduled} jobs (first job: reservation release, ADR-065). {@code bakeflow.jobs.enabled=false}
- * switches every job off (tests). A single application instance is assumed in the MVP; jobs lock their rows, so a
- * second instance would only do duplicate, harmless work.
+ * switches every job off (tests). Several instances are safe: every job runs under ShedLock ({@link SchedulerLockConfig},
+ * ADR-025) and is idempotent.
  */
 @Configuration
 @EnableScheduling

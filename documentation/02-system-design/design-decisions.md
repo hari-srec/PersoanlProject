@@ -474,6 +474,7 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Alternatives considered:** *no locking* (fine for one instance, unsafe later); *Quartz clustered scheduler* (heavier); *database advisory locks written by hand*.
 - **Consequences:** ✅ Safe horizontal scaling. ⚠️ ShedLock 7.x compatibility with Spring Boot 4.1 must be confirmed in the Phase 2 spike.
 - **Amendment (07-Dec-2026, Phase 2):** ShedLock **7.11.0** (07-Nov-2026) is the chosen version. It is not added in Phase 2 because no scheduled job exists; it is added, with the `shedlock` table migration and a test, in module 3.6.
+- **Amendment (08-Dec-2026, start of 3.6, implemented):** `shedlock-spring` and `shedlock-provider-jdbc-template` **7.11.0** (Maven Central 09-Nov-2026; 7.12.0 of 24-Nov-2026 was exactly 14 days old and is left to Dependabot). Table `shedlock` (`V202612081200`), `JdbcTemplateLockProvider` with `usingDbTime()` (database clock), `@EnableSchedulerLock(defaultLockAtMostFor = "PT10M")`. The lock configuration is always active; only `@EnableScheduling` is switched off in tests (`bakeflow.jobs.enabled=false`), so tests call job methods directly under the lock. Every job declares `lockAtMostFor` (crash safety) and `lockAtLeastFor` (no immediate repeat on another instance) in its Javadoc; the job list is in ADR-069.
 
 ## ADR-026 – Single React SPA built with Vite, not Next.js
 

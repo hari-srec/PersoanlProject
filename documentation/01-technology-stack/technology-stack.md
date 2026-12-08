@@ -209,7 +209,7 @@ Local containers: [docker-architecture.md](../08-deployment/docker-architecture.
 | **Spring Modulith** | 1.4.x | **2.x** (2.0 GA was built on Boot 4; 2.1.x targets Boot 4.1) | ✅ Compatible |
 | MapStruct | 1.6.x | 1.6.x (an open issue reports a bean-creation problem on Boot 4.0.2) | ✅ Phase 2: 1.6.3 and its processor build on Boot 4.1.3. No mapper exists yet, so the first real mapper (module 3.2) is the final check |
 | Lombok | Works | Issues reported on Boot 4 | Not used (ADR-021) |
-| ShedLock | 5.x/6.x | 7.x line | ⏳ Phase 2: 7.11.0 (07-Nov-2026) identified; added and tested in module 3.6, when the first job exists |
+| ShedLock | 5.x/6.x | 7.x line | ✅ 7.11.0 added in 3.6 (Maven Central 09-Nov-2026) |
 
 ### 3.3 Recommendation
 
@@ -261,7 +261,7 @@ Exact versions pinned in Phase 2 (06–07-Dec-2026). **ADR-017 rule:** a release
 | springdoc-openapi-starter-webmvc-ui | **3.2.1** | 20-Nov-2026 | Pinned | 2 |
 | Spring Modulith (BOM; core and test starters) | **2.1.3** | 19-Nov-2026 | Pinned | 2 |
 | MapStruct (+ processor) | **1.6.3** | 09-Nov-2024 | Pinned | 2 |
-| ShedLock (`shedlock-spring`, JDBC provider) | 7.11.0 (planned) | 07-Nov-2026 | Planned – pinned in 3.6 | 3.6 |
+| ShedLock (`shedlock-spring`, `shedlock-provider-jdbc-template`) | 7.11.0 | 09-Nov-2026 (Maven Central) | Pinned (`shedlock.version`) | 3.6 |
 | `spring-boot-starter-security-oauth2-resource-server` | 4.1.3 | 19-Nov-2026 | Boot-managed (3.1) – the old `spring-boot-starter-oauth2-resource-server` is deprecated in Boot 4 | 3.1 |
 | Spring Security OAuth2 resource server / JOSE | 7.1.3 | – | Boot-managed | 3.1 |
 | Nimbus JOSE + JWT | 10.9.1 | – | Boot-managed | 3.1 |

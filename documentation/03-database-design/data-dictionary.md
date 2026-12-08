@@ -56,6 +56,7 @@
 | [`stock_movement`](#stock_movement) | inventory | Append-only | 3.4 | BR-08, FR-BR-07, NFR-22, NFR-30 |
 | [`stock_allocation`](#stock_allocation) | inventory | Mutable (status) | 3.5 | BR-04, BR-09, BR-10, ADR-011 |
 | [`stock_allocation_item`](#stock_allocation_item) | inventory | Insert-only | 3.5 | OQ-15, AS-56 |
+| [`shedlock`](#shedlock) | shared | Technical (job locks) | `V202612081200` | ADR-025, NFR-35 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -882,6 +883,17 @@ Which batches each request line drew from (OQ-15: invoice lines split per batch)
 
 Constraints: `uk_stock_allocation_item_line_batch (allocation_id, line_no, batch_id)`, FKs as above, `ck_stock_allocation_item_quantity`.
 
+### shedlock
+
+ShedLock's job locks (shared, 3.6, ADR-025). One row per job name; managed by ShedLock only.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `name` | `VARCHAR(64)` | N | Job lock name, for example `inventory.reservation-release`; primary key |
+| `lock_until` | `DATETIME(3)` | N | Held until (database UTC time) |
+| `locked_at` | `DATETIME(3)` | N | When taken |
+| `locked_by` | `VARCHAR(255)` | N | Host name of the holding instance |
+
 ---
 
 ## 8. Test-Only Tables
@@ -935,5 +947,6 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612081120` | `V202612081120__inventory_create_stock_allocation_item.sql` | inventory | Creates `stock_allocation_item` |
 | `202612081125` | `V202612081125__inventory_seed_permissions.sql` | inventory | Seeds `INVENTORY_BATCH_VIEW`, `INVENTORY_STOCK_RECEIVE` and grants |
 | `202612081130` | `V202612081130__inventory_add_allocation_total_quantity.sql` | inventory | Adds `stock_allocation.total_quantity` (ADR-064) |
+| `202612081200` | `V202612081200__shared_create_shedlock.sql` | shared | Creates `shedlock` (ADR-025) |
 
 Test-only: `V202612061601__test_create_test_widget.sql`, `V202612071301__test_seed_test_organization.sql` (`src/test/resources/db/testmigration`).

@@ -25,6 +25,9 @@ import org.junit.jupiter.api.Test;
 @InventoryIntegrationTest
 class AllocationConcurrencyIT extends InventoryItSupport {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    com.bakeflow.inventory.application.AllocationService allocationService;
+
     BranchWorld world;
     long org;
     long tng;
@@ -123,6 +126,68 @@ class AllocationConcurrencyIT extends InventoryItSupport {
         assertThat(results).filteredOn(r -> !r.replayed()).hasSize(1);
         assertThat(stock.reserved(batch.getId())).isEqualTo(4);
         assertThat(stock.available(batch.getId())).isEqualTo(46);
+    }
+
+    /**
+     * Payment arriving exactly when the reservation expires (OQ-58, strict): the expiry job and the consume serialise
+     * on the reservation row, so exactly one of them takes effect and the ledger stays consistent.
+     */
+    @Test
+    void theReleaseJobRacingAConsumeAtExpiryLetsExactlyOneWin() throws Exception {
+        InventoryBatch batch = stock.batch(org, tng, cake, 200, Instant.now().plus(1, ChronoUnit.DAYS));
+        int consumed = 0;
+        int released = 0;
+        for (int round = 0; round < 20; round++) {
+            StockReference ref = new StockReference("TEST", "race-" + round);
+            AllocationResult reservation = inventory.allocate(
+                    new AllocationRequest(org, tng, AllocationPurpose.ONLINE, ref, List.of(new Line(cake, 2))));
+            jdbc.update(
+                    "UPDATE stock_allocation SET expires_at = UTC_TIMESTAMP(6) + INTERVAL 40000 MICROSECOND"
+                            + " WHERE id = ?",
+                    reservation.allocationId());
+            List<Callable<Boolean>> both = List.of(
+                    () -> {
+                        Thread.sleep(40);
+                        return allocationService.releaseIfExpired(reservation.allocationId());
+                    },
+                    () -> {
+                        Thread.sleep(40);
+                        try {
+                            inventory.consumeReservation(org, ref);
+                            return true;
+                        } catch (com.bakeflow.shared.error.BusinessRuleException e) {
+                            return false;
+                        }
+                    });
+            List<Future<Boolean>> results = runAll(both);
+            boolean jobReleased = results.get(0).get();
+            boolean paid = results.get(1).get();
+            String status = jdbc.queryForObject(
+                    "SELECT status FROM stock_allocation WHERE id = ?", String.class, reservation.allocationId());
+            if (paid) {
+                assertThat(jobReleased).as("round " + round).isFalse();
+                assertThat(status).isEqualTo("CONSUMED");
+                consumed++;
+            } else {
+                // the consume lost: either the job released it, or the reservation had expired before the job ran
+                if (!jobReleased) {
+                    assertThat(allocationService.releaseIfExpired(reservation.allocationId()))
+                            .isTrue();
+                }
+                assertThat(jdbc.queryForObject(
+                                "SELECT status FROM stock_allocation WHERE id = ?",
+                                String.class,
+                                reservation.allocationId()))
+                        .isEqualTo("RELEASED");
+                released++;
+            }
+            LedgerReconciliation.assertBalanced(jdbc);
+        }
+        assertThat(consumed + released).isEqualTo(20);
+        assertThat(stock.reserved(batch.getId())).as("nothing left reserved").isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT qty_sold FROM inventory_batch WHERE id = ?", Integer.class, batch.getId()))
+                .isEqualTo(2 * consumed);
     }
 
     enum Outcome {
