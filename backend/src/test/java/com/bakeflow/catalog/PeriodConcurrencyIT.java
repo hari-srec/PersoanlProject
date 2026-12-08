@@ -34,6 +34,44 @@ class PeriodConcurrencyIT extends CatalogItSupport {
     @Autowired
     TaxService tax;
 
+    @Autowired
+    com.bakeflow.catalog.application.PricingService pricing;
+
+    @Test
+    void concurrentPriceAndCostChangesNeverOverlap() throws Exception {
+        long orgId = TestOrganizations.create(organizations, settings, "Race Price Bakery")
+                .getId();
+        for (int round = 0; round < ROUNDS; round++) {
+            long variant =
+                    catalog.item(orgId, "Race price " + round, true).variant().getId();
+            java.time.Instant start = java.time.Instant.now().plusSeconds(86_400);
+            List<String> sameStart = race(
+                    () -> pricing.schedulePrice(
+                            orgAdminOf(orgId),
+                            variant,
+                            new com.bakeflow.catalog.api.dto.PriceRequest(new BigDecimal("110"), start)),
+                    () -> pricing.schedulePrice(
+                            orgAdminOf(orgId),
+                            variant,
+                            new com.bakeflow.catalog.api.dto.PriceRequest(new BigDecimal("120"), start)));
+            assertThat(sameStart).containsExactlyInAnyOrder("OK", "CONFLICT");
+            List<String> differentStarts = race(
+                    () -> pricing.scheduleCost(
+                            orgAdminOf(orgId),
+                            variant,
+                            new com.bakeflow.catalog.api.dto.CostRequest(new BigDecimal("30"), null)),
+                    () -> pricing.scheduleCost(
+                            orgAdminOf(orgId),
+                            variant,
+                            new com.bakeflow.catalog.api.dto.CostRequest(new BigDecimal("35"), start)));
+            assertThat(differentStarts)
+                    .as("a later start after an immediate one")
+                    .contains("OK");
+        }
+        assertThat(overlaps("variant_price", "variant_id")).isEmpty();
+        assertThat(overlaps("variant_cost", "variant_id")).isEmpty();
+    }
+
     @Test
     void concurrentGstRateSchedulesNeverOverlap() throws Exception {
         long orgId = TestOrganizations.create(organizations, settings, "Race Tax Bakery")
