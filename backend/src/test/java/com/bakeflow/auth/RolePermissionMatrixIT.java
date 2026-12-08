@@ -28,7 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @IntegrationTest
 class RolePermissionMatrixIT {
 
-    /** permission-matrix.md §3 (auth) and §5.1 (organization). */
+    /** permission-matrix.md §3 (auth), §5.1 (organization) and §6 (catalog). */
     private static final Map<String, Set<String>> EXPECTED_GRANTS = Map.of(
             "SUPER_ADMIN",
             Set.of(
@@ -50,7 +50,15 @@ class RolePermissionMatrixIT {
                     "ORGANIZATION_BRANCH_MANAGE",
                     "ORGANIZATION_STAFF_VIEW",
                     "ORGANIZATION_STAFF_MANAGE",
-                    "ORGANIZATION_STAFF_SECURITY_MANAGE"),
+                    "ORGANIZATION_STAFF_SECURITY_MANAGE",
+                    "CATALOG_VIEW",
+                    "CATALOG_MANAGE",
+                    "CATALOG_TAX_MANAGE",
+                    "CATALOG_PRICE_MANAGE",
+                    "CATALOG_COST_VIEW",
+                    "CATALOG_COST_MANAGE",
+                    "CATALOG_AVAILABILITY_VIEW",
+                    "CATALOG_AVAILABILITY_MANAGE"),
             "BRANCH_MANAGER",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
@@ -60,13 +68,18 @@ class RolePermissionMatrixIT {
                     "ORGANIZATION_BRANCH_VIEW",
                     "ORGANIZATION_STAFF_VIEW",
                     "ORGANIZATION_STAFF_MANAGE",
-                    "ORGANIZATION_STAFF_SECURITY_MANAGE"),
+                    "ORGANIZATION_STAFF_SECURITY_MANAGE",
+                    "CATALOG_VIEW",
+                    "CATALOG_AVAILABILITY_VIEW",
+                    "CATALOG_AVAILABILITY_MANAGE"),
             "BRANCH_STAFF",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
                     "AUTH_PASSWORD_CHANGE_OWN",
                     "ORGANIZATION_PROFILE_VIEW",
-                    "ORGANIZATION_BRANCH_VIEW"));
+                    "ORGANIZATION_BRANCH_VIEW",
+                    "CATALOG_VIEW",
+                    "CATALOG_AVAILABILITY_VIEW"));
 
     private static JavaClasses mainClasses;
 

@@ -35,6 +35,8 @@ public interface OrganizationRepository extends Repository<Organization, Long> {
 
     boolean existsByDisplayName(String displayName);
 
+    Optional<Organization> findByDisplayName(String displayName);
+
     boolean existsByGstinAndIdNot(String gstin, Long id);
 
     Page<Organization> findAll(Pageable pageable);
