@@ -125,7 +125,7 @@ class BranchScopeContractIT {
     }
 
     @Test
-    void everyBranchEndpointIsFoundIncludingThe32Ones() {
+    void everyBranchEndpointIsFoundIncludingThe32And33Ones() {
         assertThat(branchEndpoints())
                 .extracting(e -> e.method() + " " + e.pattern())
                 .contains(
@@ -134,7 +134,9 @@ class BranchScopeContractIT {
                         "PUT /api/v1/branches/{branchId}/opening-hours",
                         "POST /api/v1/branches/{branchId}/deactivate",
                         "POST /api/v1/branches/{branchId}/reactivate",
-                        "POST " + BranchProbeController.PATH);
+                        "POST " + BranchProbeController.PATH,
+                        "GET /api/v1/branches/{branchId}/catalog",
+                        "PUT /api/v1/branches/{branchId}/catalog/variants/{variantId}");
     }
 
     @Test
