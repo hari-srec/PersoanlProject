@@ -10,7 +10,7 @@ This is the **reviewed source of truth** for which role holds which permission. 
 2. [Roles](#2-roles)
 3. [Permissions in Effect (3.1)](#3-permissions-in-effect-31)
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
-5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-accepted)
+5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-implemented)
 6. [Planned Permission Families (indicative)](#6-planned-permission-families-indicative)
 7. [How a Module Adds Permissions](#7-how-a-module-adds-permissions)
 8. [Rules](#8-rules)
@@ -58,9 +58,9 @@ Actions that need **no permission**, because their protection is the credential 
 
 Every future endpoint gets a row here in its module's design step.
 
-## 5. Module 3.2 – Permissions (accepted)
+## 5. Module 3.2 – Permissions (implemented)
 
-**Status: Accepted 07-Dec-2026 (implementation in progress).** Seeded by `V…__organization_seed_permissions.sql` once approved. Scope rules (organization, branch assignment, who-manages-whom) apply on top: [branch-access-control.md](branch-access-control.md).
+**Status: Implemented 08-Dec-2026.** Seeded by `V202612071300__organization_seed_permissions.sql`; verified by `RolePermissionMatrixIT`. Scope rules (organization, branch assignment, who-manages-whom) apply on top: [branch-access-control.md](branch-access-control.md).
 
 ### 5.1 Permissions
 

@@ -1,6 +1,6 @@
 # BakeFlow – Branch Access Control and Organization Isolation
 
-> **Module:** 3.2 `organization` (used by every later module) · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** BR-14, NFR-15, NFR-34 · **Decisions:** [ADR-047](../02-system-design/design-decisions.md#adr-047--who-may-manage-whom-staff-management-authority), [ADR-048](../02-system-design/design-decisions.md#adr-048--branch-access-control-one-service-one-annotation-404-outside-the-organization-and-403-inside), [ADR-049](../02-system-design/design-decisions.md#adr-049--organization-isolation-in-data-access) · Builds on [authentication-and-authorization.md](authentication-and-authorization.md)
+> **Module:** 3.2 `organization` (used by every later module) · **Status:** Implemented 08-Dec-2026 (3.2) · **Requirements:** BR-14, NFR-15, NFR-34 · **Decisions:** [ADR-047](../02-system-design/design-decisions.md#adr-047--who-may-manage-whom-staff-management-authority), [ADR-048](../02-system-design/design-decisions.md#adr-048--branch-access-control-one-service-one-annotation-404-outside-the-organization-and-403-inside), [ADR-049](../02-system-design/design-decisions.md#adr-049--organization-isolation-in-data-access) · Builds on [authentication-and-authorization.md](authentication-and-authorization.md)
 
 BR-14 is the rule most likely to be broken by accident: a T. Nagar employee must never see or change Anna Nagar data, even by editing an ID in a request. This document defines the model, how it is enforced in code and in the database, and how tests prove it.
 

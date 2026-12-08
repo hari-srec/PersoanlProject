@@ -57,6 +57,8 @@ This file tells AI coding assistants (and humans) how to work on **BakeFlow**, a
 
 Docker runs through **Colima** on the owner's Mac. If image pulls fail with DNS errors, run `colima restart`.
 
+**Long builds and sleep:** if the Mac sleeps during `./mvnw -B clean verify`, time-based integration tests fail (expired 15-minute access tokens, lockout windows) and the build seems to take hours (seen 08-Dec-2026). Run unattended builds as `caffeinate -i ./mvnw -B clean verify` (blocks idle sleep for that command only; no settings change).
+
 **Always build with `./mvnw -B clean verify`, never without `clean`.** VS Code's Java extension (Eclipse compiler) also compiles into `backend/target/classes`. `clean` removes stale output, but the extension can still **overwrite classes during a running build**, notably MapStruct-generated mappers (seen in 3.1 slice 5: the mapper class lost its `implements` clause and the application context failed). Symptoms: `Unresolved compilation problem`, unexpected `ClassNotFoundException`, or a missing generated bean. If that happens, verify in a copy outside the workspace (or with VS Code's Java build paused) before concluding the code is wrong.
 
 ## 5. Common commands

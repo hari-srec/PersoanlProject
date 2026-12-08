@@ -1,6 +1,6 @@
 # BakeFlow – Branch API
 
-> **Module:** 3.2 `organization` · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-02, BR-14, NFR-15 · **Decisions:** ADR-010, ADR-045, ADR-046, ADR-048 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
+> **Module:** 3.2 `organization` · **Status:** Implemented 08-Dec-2026 (3.2) · **Requirements:** FR-ADM-02, BR-14, NFR-15 · **Decisions:** ADR-010, ADR-045, ADR-046, ADR-048 · **Error codes:** [organization-api.md §7](organization-api.md#7-error-codes) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
 
 ## Table of Contents
 

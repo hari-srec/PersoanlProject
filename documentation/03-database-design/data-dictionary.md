@@ -8,7 +8,7 @@
 2. [Table Index](#2-table-index)
 3. [Module: audit](#3-module-audit)
 4. [Module: auth (3.1)](#4-module-auth-31)
-5. [Module: organization (3.2 – designed, not yet implemented)](#5-module-organization-32--designed-not-yet-implemented)
+5. [Module: organization (3.2 – implemented)](#5-module-organization-32--implemented)
 6. [Test-Only Tables](#6-test-only-tables)
 7. [Flyway Migration History](#7-flyway-migration-history)
 
@@ -336,9 +336,9 @@ Added by a new migration (applied migrations are never edited). The actor key ga
 
 ---
 
-## 5. Module: organization (3.2 – designed, not yet implemented)
+## 5. Module: organization (3.2 – implemented)
 
-> **Status:** Accepted 07-Dec-2026; implementation in progress. Decisions: [ADR-044](../02-system-design/design-decisions.md#adr-044--organization-settings-as-typed-columns-in-one-row-per-organization) – [ADR-053](../02-system-design/design-decisions.md#adr-053--audit_log-stays-without-foreign-keys). Access model: [branch-access-control.md](../06-security/branch-access-control.md).
+> **Status:** Implemented 08-Dec-2026 (migrations `V202612071200` – `V202612071410`). Decisions: [ADR-044](../02-system-design/design-decisions.md#adr-044--organization-settings-as-typed-columns-in-one-row-per-organization) – [ADR-053](../02-system-design/design-decisions.md#adr-053--audit_log-stays-without-foreign-keys). Access model: [branch-access-control.md](../06-security/branch-access-control.md).
 
 ### 5.1 ER diagram
 

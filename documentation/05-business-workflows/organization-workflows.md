@@ -1,6 +1,6 @@
 # BakeFlow – Organization, Branch and Staff Workflows
 
-> **Module:** 3.2 `organization` · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **APIs:** [organization-api.md](../04-api-documentation/organization-api.md), [branch-api.md](../04-api-documentation/branch-api.md), [staff-api.md](../04-api-documentation/staff-api.md) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
+> **Module:** 3.2 `organization` · **Status:** Implemented 08-Dec-2026 (3.2) · **APIs:** [organization-api.md](../04-api-documentation/organization-api.md), [branch-api.md](../04-api-documentation/branch-api.md), [staff-api.md](../04-api-documentation/staff-api.md) · **Access model:** [branch-access-control.md](../06-security/branch-access-control.md)
 
 Example data: organization **Chennai Delights Bakery**, branches **ANN** (Anna Nagar), **TNG** (T. Nagar), **VEL** (Velachery). Lakshmi is ORG_ADMIN, Karthik is BRANCH_MANAGER of TNG, Priya is BRANCH_STAFF at ANN.
 

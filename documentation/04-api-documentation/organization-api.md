@@ -1,6 +1,6 @@
 # BakeFlow – Organization API
 
-> **Module:** 3.2 `organization` · **Status:** Accepted 07-Dec-2026 (implementation in progress) · **Requirements:** FR-ADM-01, FR-ADM-16, AS-02 – AS-04, NFR-34 · **Decisions:** ADR-044, ADR-049, ADR-050 · **Error format:** [error-response-format.md](error-response-format.md) · **Permissions:** [permission-matrix.md](../06-security/permission-matrix.md)
+> **Module:** 3.2 `organization` · **Status:** Implemented 08-Dec-2026 (3.2) · **Requirements:** FR-ADM-01, FR-ADM-16, AS-02 – AS-04, NFR-34 · **Decisions:** ADR-044, ADR-049, ADR-050 · **Error format:** [error-response-format.md](error-response-format.md) · **Permissions:** [permission-matrix.md](../06-security/permission-matrix.md)
 
 ## Table of Contents
 
