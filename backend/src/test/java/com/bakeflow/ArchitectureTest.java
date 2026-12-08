@@ -92,4 +92,13 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule inactiveBranchAllowedOnlyOnReadVariantWrites =
             ArchitectureRules.INACTIVE_BRANCH_ALLOWED_ONLY_ON_READ_VARIANT_WRITES;
+
+    /** ADR-063, NFR-30: no update/delete paths for the ledger and other append-only tables (LedgerRuleSelfTest). */
+    @ArchTest
+    static final ArchRule appendOnlyTablesHaveNoUpdateOrDeletePaths =
+            ArchitectureRules.APPEND_ONLY_TABLES_HAVE_NO_UPDATE_OR_DELETE_PATHS;
+
+    @ArchTest
+    static final ArchRule immutableEntitiesAreListedAndHaveNoSetters =
+            ArchitectureRules.IMMUTABLE_ENTITIES_ARE_LISTED_AND_HAVE_NO_SETTERS;
 }

@@ -821,7 +821,7 @@ Daily batch-number counter per branch (ADR-062). Technical table: no standard co
 | `organization_id` | `BIGINT` | N | With `branch_id`, FK → `branch(organization_id, id)` |
 | `branch_id` | `BIGINT` | N | Part of the primary key |
 | `business_date` | `DATE` | N | IST date; part of the primary key |
-| `last_value` | `INT` | N | Last number issued, `1 – 9999` |
+| `last_number` | `INT` | N | Last number issued, `1 – 9999` |
 
 ### stock_movement
 
@@ -876,6 +876,7 @@ Which batches each request line drew from (OQ-15: invoice lines split per batch)
 | `line_no` | `INT` | N | Index of the request line (0-based) |
 | `variant_id` | `BIGINT` | N | Requested variant |
 | `batch_id` | `BIGINT` | N | → `inventory_batch(organization_id, id)` |
+| `batch_number`, `batch_expires_at` | `VARCHAR(16)`, `DATETIME(6)` | N | Copied from the batch, so a replayed result needs no other table |
 | `quantity` | `INT` | N | `> 0` |
 
 Constraints: `uk_stock_allocation_item_line_batch (allocation_id, line_no, batch_id)`, FKs as above, `ck_stock_allocation_item_quantity`.

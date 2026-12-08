@@ -18,6 +18,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.lang.syntax.elements.GivenMethodsConjunction;
+import jakarta.persistence.Table;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -25,11 +26,17 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.hibernate.annotations.Immutable;
 import org.mapstruct.Mapper;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -176,6 +183,42 @@ public final class ArchitectureRules {
             .allowEmptyShould(true)
             .because("every query of organization-owned data takes the organization ID (ADR-049)");
 
+    /**
+     * Tables of {@link Immutable} entities and their entity names: append-only records (audit log, stock ledger,
+     * allocation items; NFR-30, ADR-063) and read-only reference data seeded by migrations (roles, permissions).
+     */
+    static final Map<String, String> APPEND_ONLY_TABLES = Map.of(
+            "audit_log", "AuditLogEntry",
+            "stock_movement", "StockMovement",
+            "stock_allocation_item", "StockAllocationItem",
+            "role", "Role",
+            "permission", "Permission");
+
+    private static final Pattern MUTATING_STATEMENT = Pattern.compile(
+            "(?is)\\b(?:update|delete\\s+from|delete|truncate(?:\\s+table)?|replace\\s+into)\\s+`?([A-Za-z_]+)");
+
+    /**
+     * ADR-063, NFR-30: repositories of {@link Immutable} entities (audit log, stock ledger, allocation items) declare
+     * no {@code delete*}/{@code remove*}/{@code update*} method and no {@code @Modifying} query, and no repository
+     * query anywhere updates, deletes or truncates an append-only table.
+     */
+    public static final ArchRule APPEND_ONLY_TABLES_HAVE_NO_UPDATE_OR_DELETE_PATHS = classes()
+            .that()
+            .areInterfaces()
+            .and()
+            .areAssignableTo(Repository.class)
+            .should(notOfferUpdateOrDeleteOfAppendOnlyTables())
+            .allowEmptyShould(true)
+            .because("ledger and audit rows are never changed or removed (ADR-015, ADR-063, NFR-30)");
+
+    /** Every {@link Immutable} entity is listed in {@link #APPEND_ONLY_TABLES} and has no setters. */
+    public static final ArchRule IMMUTABLE_ENTITIES_ARE_LISTED_AND_HAVE_NO_SETTERS = classes()
+            .that()
+            .areAnnotatedWith(Immutable.class)
+            .should(beListedAppendOnlyWithoutSetters())
+            .allowEmptyShould(true)
+            .because("append-only entities must be protected by the repository rule above");
+
     private ArchitectureRules() {}
 
     private static GivenMethodsConjunction endpoints() {
@@ -287,6 +330,74 @@ public final class ArchitectureRules {
                 if (count != 1) {
                     events.add(SimpleConditionEvent.violated(
                             method, method.getFullName() + " has " + count + " access annotations (expected 1)"));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notOfferUpdateOrDeleteOfAppendOnlyTables() {
+        return new ArchCondition<>("not offer update or delete paths for append-only tables") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Class<?> repository = javaClass.reflect();
+                boolean immutableEntity = entityTypeOf(repository)
+                        .map(entity -> entity.isAnnotationPresent(Immutable.class))
+                        .orElse(false);
+                for (Method method : repository.getMethods()) {
+                    String name = method.getName();
+                    if (immutableEntity
+                            && (name.startsWith("delete")
+                                    || name.startsWith("remove")
+                                    || name.startsWith("update")
+                                    || method.isAnnotationPresent(Modifying.class))) {
+                        events.add(SimpleConditionEvent.violated(
+                                javaClass,
+                                javaClass.getName() + "." + name
+                                        + " changes or removes rows of an append-only entity"));
+                    }
+                    for (String target : mutatedTargets(method)) {
+                        if (APPEND_ONLY_TABLES.containsKey(target.toLowerCase(java.util.Locale.ROOT))
+                                || APPEND_ONLY_TABLES.containsValue(target)) {
+                            events.add(SimpleConditionEvent.violated(
+                                    javaClass,
+                                    javaClass.getName() + "." + name + " updates or deletes append-only " + target));
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    /** Tables or entities written by UPDATE/DELETE/TRUNCATE/REPLACE statements in the method's {@code @Query}. */
+    static List<String> mutatedTargets(Method method) {
+        Query query = method.getAnnotation(Query.class);
+        if (query == null) {
+            return List.of();
+        }
+        List<String> targets = new java.util.ArrayList<>();
+        Matcher matcher = MUTATING_STATEMENT.matcher(query.value());
+        while (matcher.find()) {
+            targets.add(matcher.group(1));
+        }
+        return targets;
+    }
+
+    private static ArchCondition<JavaClass> beListedAppendOnlyWithoutSetters() {
+        return new ArchCondition<>("be listed in APPEND_ONLY_TABLES and have no setters") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Class<?> entity = javaClass.reflect();
+                Table table = entity.getAnnotation(Table.class);
+                String tableName = table == null ? "" : table.name();
+                if (!entity.getSimpleName().equals(APPEND_ONLY_TABLES.get(tableName))) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, entity.getName() + " (table '" + tableName + "') is not in APPEND_ONLY_TABLES"));
+                }
+                for (Method method : entity.getDeclaredMethods()) {
+                    if (method.getName().startsWith("set") && !method.isSynthetic()) {
+                        events.add(SimpleConditionEvent.violated(
+                                javaClass, entity.getName() + " has setter " + method.getName()));
+                    }
                 }
             }
         };

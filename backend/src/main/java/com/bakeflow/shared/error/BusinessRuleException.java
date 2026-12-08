@@ -1,5 +1,6 @@
 package com.bakeflow.shared.error;
 
+import java.util.List;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -16,6 +17,11 @@ public class BusinessRuleException extends BakeFlowException {
 
     public BusinessRuleException(ErrorCode errorCode, String detail) {
         super(requireBusinessStatus(errorCode), detail);
+    }
+
+    /** With per-field or per-line problems, returned in the Problem Details {@code errors} list. */
+    public BusinessRuleException(ErrorCode errorCode, String detail, List<FieldErrorItem> errors) {
+        super(requireBusinessStatus(errorCode), detail, errors);
     }
 
     private static ErrorCode requireBusinessStatus(ErrorCode errorCode) {

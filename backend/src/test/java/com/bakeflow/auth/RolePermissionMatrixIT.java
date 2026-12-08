@@ -28,7 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @IntegrationTest
 class RolePermissionMatrixIT {
 
-    /** permission-matrix.md §3 (auth), §5.1 (organization) and §6 (catalog). */
+    /** permission-matrix.md §3 (auth), §5.1 (organization), §6 (catalog) and §7 (inventory). */
     private static final Map<String, Set<String>> EXPECTED_GRANTS = Map.of(
             "SUPER_ADMIN",
             Set.of(
@@ -58,7 +58,9 @@ class RolePermissionMatrixIT {
                     "CATALOG_COST_VIEW",
                     "CATALOG_COST_MANAGE",
                     "CATALOG_AVAILABILITY_VIEW",
-                    "CATALOG_AVAILABILITY_MANAGE"),
+                    "CATALOG_AVAILABILITY_MANAGE",
+                    "INVENTORY_BATCH_VIEW",
+                    "INVENTORY_STOCK_RECEIVE"),
             "BRANCH_MANAGER",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
@@ -71,7 +73,9 @@ class RolePermissionMatrixIT {
                     "ORGANIZATION_STAFF_SECURITY_MANAGE",
                     "CATALOG_VIEW",
                     "CATALOG_AVAILABILITY_VIEW",
-                    "CATALOG_AVAILABILITY_MANAGE"),
+                    "CATALOG_AVAILABILITY_MANAGE",
+                    "INVENTORY_BATCH_VIEW",
+                    "INVENTORY_STOCK_RECEIVE"),
             "BRANCH_STAFF",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
@@ -79,7 +83,9 @@ class RolePermissionMatrixIT {
                     "ORGANIZATION_PROFILE_VIEW",
                     "ORGANIZATION_BRANCH_VIEW",
                     "CATALOG_VIEW",
-                    "CATALOG_AVAILABILITY_VIEW"));
+                    "CATALOG_AVAILABILITY_VIEW",
+                    "INVENTORY_BATCH_VIEW",
+                    "INVENTORY_STOCK_RECEIVE"));
 
     private static JavaClasses mainClasses;
 
