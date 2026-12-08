@@ -649,6 +649,7 @@ Where the architect has a concern about an accepted decision, it is written unde
   - The annotations live in `shared.security`. Permission constants live in each module's root package (ADR-036).
 - **Alternatives considered:** *URL-pattern rules only* (permission matrix spread across one large configuration class; easy to miss new endpoints); *`@PreAuthorize` with raw SpEL everywhere* (typos are only found at runtime); *checks only in services* (endpoint permissions harder to see and to test with `@WebMvcTest`).
 - **Consequences:** ✅ Every endpoint's permission is visible next to its code, enforced by a test, and testable in web-layer tests. ⚠️ Services called by other modules must still check scope; the annotation only protects HTTP entry points.
+- **Amendment (3.3, 08-Dec-2026):** one more public URL rule: `GET /api/v1/product-images/*` (product photos by random key, ADR-059), annotated `@PublicEndpoint`.
 - **Amendment (accepted, 3.2 design, 07-Dec-2026):** two more access annotations for endpoints under `/api/v1/branches/{branchId}/…` (ADR-048): **`@RequiresBranchPermission("CODE")`** for reads and **`@RequiresBranchWritePermission("CODE")`** for writes. Each combines the permission with the branch scope check and counts as the single access annotation; an endpoint with a `branchId` path variable must use one of them.
 
 ## ADR-043 – Audit records the actor's role; explicit actor for authentication events

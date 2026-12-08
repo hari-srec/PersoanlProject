@@ -142,6 +142,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     // ---------- Spring MVC standard exceptions (overrides of ResponseEntityExceptionHandler) ----------
 
+    /** Multipart uploads above {@code spring.servlet.multipart.max-file-size}: 413 in our format. */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return objectResponse(ProblemDetailFactory.create(
+                SharedErrorCode.PAYLOAD_TOO_LARGE, "The file is larger than allowed.", path(request)));
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {

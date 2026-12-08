@@ -21,3 +21,6 @@ bakeflow:
     allowed-origins: http://localhost:5173
     bootstrap:
       enabled: false
+  storage:
+    local:
+      root: target/test-files            # removed by "clean"

@@ -40,3 +40,6 @@ tmp/
 
 # ---- CI test reports ----
 frontend/reports/
+
+# ---- Local file storage (product images in development, ADR-059) ----
+backend/data/

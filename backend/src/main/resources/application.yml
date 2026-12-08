@@ -25,6 +25,10 @@ spring:
       pageable:
         default-page-size: 20      # coding conventions §5.3
         max-page-size: 100         # larger requested sizes are capped at 100
+  servlet:
+    multipart:
+      max-file-size: 2MB           # product images (ADR-059); larger uploads get 413
+      max-request-size: 3MB
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -78,3 +82,7 @@ bakeflow:
       username: ${BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME:}
       password: ${BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD:}
       full-name: ${BAKEFLOW_BOOTSTRAP_ADMIN_FULL_NAME:Platform administrator}
+  # File storage (ADR-031, ADR-059): local disk; production sets BAKEFLOW_STORAGE_LOCAL_ROOT to a backed-up volume.
+  storage:
+    local:
+      root: ${BAKEFLOW_STORAGE_LOCAL_ROOT:./data/files}

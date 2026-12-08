@@ -12,6 +12,8 @@ public enum SharedErrorCode implements ErrorCode {
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
     NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "Not acceptable"),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type"),
+    /** An upload larger than the allowed size (for example product images, 2 MB). */
+    PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Payload too large"),
     CONFLICT(HttpStatus.CONFLICT, "Conflict"),
     /** A database constraint rejected the change (duplicate key, check constraint). No SQL details are returned. */
     DATA_CONFLICT(HttpStatus.CONFLICT, "Data conflict"),
