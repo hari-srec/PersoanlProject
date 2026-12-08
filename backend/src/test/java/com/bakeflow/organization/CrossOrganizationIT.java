@@ -58,6 +58,9 @@ class CrossOrganizationIT extends StaffItSupport {
     TestCatalog catalog;
 
     @Autowired
+    com.bakeflow.inventory.TestStock stock;
+
+    @Autowired
     VariantPriceRepository prices;
 
     @Autowired
@@ -112,7 +115,28 @@ class CrossOrganizationIT extends StaffItSupport {
                         1,
                         0))
                 .getId();
+        long batchId = stock.batch(
+                        world.organizationId,
+                        world.tng.getId(),
+                        item.variant().getId(),
+                        5,
+                        Instant.now().plus(1, java.time.temporal.ChronoUnit.DAYS))
+                .getId();
+        jdbc.update(
+                "INSERT INTO stock_adjustment (organization_id, branch_id, batch_id, variant_id, direction, quantity,"
+                        + " reason, comment, status, requires_approval, approval_reason, expires_at, created_at,"
+                        + " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'DECREASE', 1, 'COUNT_CORRECTION',"
+                        + " 'cross check', 'PENDING', TRUE, 'NO_COST', UTC_TIMESTAMP(6) + INTERVAL 48 HOUR,"
+                        + " UTC_TIMESTAMP(6), 'SYSTEM', UTC_TIMESTAMP(6), 'SYSTEM')",
+                world.organizationId,
+                world.tng.getId(),
+                batchId,
+                item.variant().getId());
+        long adjustmentId = jdbc.queryForObject(
+                "SELECT MAX(id) FROM stock_adjustment WHERE organization_id = ?", Long.class, world.organizationId);
         Map<String, Long> ids = new HashMap<>();
+        ids.put("batchId", batchId);
+        ids.put("adjustmentId", adjustmentId);
         ids.put("branchId", world.tng.getId());
         ids.put("staffId", world.tngStaff.getId());
         ids.put("sessionId", sessionId);
@@ -167,7 +191,8 @@ class CrossOrganizationIT extends StaffItSupport {
                         "DELETE /api/v1/variants/{variantId}/costs/{costId}",
                         "POST /api/v1/products/{productId}/images",
                         "DELETE /api/v1/products/{productId}/images/{imageId}",
-                        "PUT /api/v1/branches/{branchId}/catalog/variants/{variantId}");
+                        "PUT /api/v1/branches/{branchId}/catalog/variants/{variantId}",
+                        "POST /api/v1/branches/{branchId}/inventory/adjustments/{adjustmentId}/approve");
     }
 
     @Test
