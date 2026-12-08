@@ -102,6 +102,60 @@ class BranchCatalogIT extends CatalogItSupport {
                 .isEqualTo(200);
     }
 
+    /**
+     * Owner check before 3.4: if a variant's price or GST period ENDS while the variant is switched on at a branch,
+     * CatalogApi reports it as not sold (and the branch catalog as not sellable). The API cannot end a period without
+     * a successor (ADR-056), so the condition is created directly in the database (for example a data repair).
+     */
+    @Test
+    void endedPriceOrGstPeriodMakesAnAvailableVariantNotSold() throws Exception {
+        long variant = priced.variant().getId();
+        api.call(HttpMethod.PUT, path(world.tng.getId(), variant), manager, flags(true, true, 0, null));
+        Instant now = Instant.now();
+        assertThat(catalogApi.isSoldAt(world.organizationId, world.tng.getId(), variant, SalesChannel.POS, now))
+                .isTrue();
+
+        jdbc.update(
+                "UPDATE variant_price SET effective_to = UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE WHERE variant_id = ?",
+                variant);
+        Instant later = Instant.now();
+        assertThat(catalogApi.isSoldAt(world.organizationId, world.tng.getId(), variant, SalesChannel.POS, later))
+                .as("price period ended")
+                .isFalse();
+        assertThat(catalogApi.isSoldAt(world.organizationId, world.tng.getId(), variant, SalesChannel.ONLINE, later))
+                .isFalse();
+        assertThat(catalogApi
+                        .pricingAt(world.organizationId, variant, later)
+                        .orElseThrow()
+                        .unitPrice())
+                .isNull();
+        assertThat(sellableInCatalog(variant)).isFalse();
+
+        jdbc.update("UPDATE variant_price SET effective_to = NULL WHERE variant_id = ?", variant);
+        assertThat(catalogApi.isSoldAt(
+                        world.organizationId, world.tng.getId(), variant, SalesChannel.POS, Instant.now()))
+                .isTrue();
+        jdbc.update(
+                "UPDATE gst_rate SET effective_to = CURRENT_DATE - INTERVAL 1 DAY WHERE hsn_code_id = ?",
+                priced.hsnCode().getId());
+        assertThat(catalogApi.isSoldAt(
+                        world.organizationId, world.tng.getId(), variant, SalesChannel.POS, Instant.now()))
+                .as("GST period ended")
+                .isFalse();
+        assertThat(sellableInCatalog(variant)).isFalse();
+    }
+
+    private boolean sellableInCatalog(long variantId) throws Exception {
+        JsonNode list =
+                api.body(api.call(HttpMethod.GET, "/api/v1/branches/" + world.tng.getId() + "/catalog", manager, null));
+        return list.valueStream()
+                .filter(n -> n.get("variantId").asLong() == variantId)
+                .findFirst()
+                .orElseThrow()
+                .get("sellable")
+                .asBoolean();
+    }
+
     @Test
     void notSellableOrInactiveVariantsCannotBeSwitchedOnButCanBeSwitchedOff() throws Exception {
         MvcResult unsellable = api.call(
