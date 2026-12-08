@@ -237,6 +237,10 @@ An assumption is something we treat as true without proof. Items marked **Confir
 | OQ-49 | In the **session list**, show the full IP address to admins or a masked network? | **Resolved (07-Dec-2026): recommendation accepted.** **Masked** (`/24` IPv4, `/48` IPv6): enough to recognise "the shop" vs "unknown network" without exposing personal data (DPDP). | staff-api |
 | OQ-50 | Add **foreign keys to `audit_log`** (TD-04) or keep it free of them? | **Resolved (07-Dec-2026): recommendation accepted.** **No foreign keys**; close TD-04 as a decision. History must stay independent; parents are never deleted; avoids lock coupling with hot branch rows. | ADR-053 |
 | OQ-51 | **Coverage thresholds** (TD-07)? | **Resolved (07-Dec-2026): recommendation accepted.** Merged unit + integration coverage: **backend ≥ 80 % lines, ≥ 70 % branches; application packages ≥ 85 % lines**; critical modules ≥ 90 % added later. Today: about 92 % / 82 %. | ADR-054, NFR-41 |
+| OQ-52 | **Catalog effective dates:** may price, cost and GST-rate changes be scheduled or back-dated? | **Resolved (08-Dec-2026): recommendation accepted.** Prices and costs from an exact instant (now or a scheduled future time); GST rates from an IST date (today or later); **no back-dating**; a scheduled period can be cancelled before it starts. | ADR-056 |
+| OQ-53 | **Who changes prices, costs and GST rates; who sees costs?** | **Resolved (08-Dec-2026): recommendation accepted.** ORG_ADMIN only for all changes; **standard costs visible to ORG_ADMIN only**; prices and rates visible to all staff. | ADR-057, permission-matrix §6 |
+| OQ-54 | **Price precision:** paise allowed in GST-inclusive selling prices? | **Resolved (08-Dec-2026): recommendation accepted.** **Yes**, any amount > 0 with up to two decimals (ADR-004). | catalog-api §6 |
+| OQ-55 | May a variant be offered at a branch **before it has a current price and GST rate**? | **Resolved (08-Dec-2026): recommendation accepted.** **No** (`409 CATALOG_VARIANT_NOT_SELLABLE`). | ADR-058 |
 
 ---
 

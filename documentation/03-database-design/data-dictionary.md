@@ -9,8 +9,9 @@
 3. [Module: audit](#3-module-audit)
 4. [Module: auth (3.1)](#4-module-auth-31)
 5. [Module: organization (3.2 – implemented)](#5-module-organization-32--implemented)
-6. [Test-Only Tables](#6-test-only-tables)
-7. [Flyway Migration History](#7-flyway-migration-history)
+6. [Module: catalog (3.3)](#6-module-catalog-33)
+7. [Test-Only Tables](#7-test-only-tables)
+8. [Flyway Migration History](#8-flyway-migration-history)
 
 ---
 
@@ -34,11 +35,21 @@
 | [`staff_user`](#staff_user) | auth | Mutable | `V202612071040__auth_create_staff_user.sql` | FR-ADM-13, NFR-13, NFR-19 |
 | [`staff_session`](#staff_session) | auth | Security record | `V202612071050__auth_create_staff_session.sql` | NFR-14 |
 | [`staff_refresh_token`](#staff_refresh_token) | auth | Security record | `V202612071055__auth_create_staff_refresh_token.sql` | NFR-14 |
-| [`organization`](#organization) | organization | Mutable (tenant root) | 3.2 (designed) | FR-ADM-01, AS-02, AS-04 |
-| [`organization_setting`](#organization_setting) | organization | Mutable | 3.2 (designed) | FR-ADM-16 |
-| [`branch`](#branch) | organization | Mutable | 3.2 (designed) | FR-ADM-02 |
-| [`branch_opening_hours`](#branch_opening_hours) | organization | Mutable | 3.2 (designed) | FR-ADM-02, AS-32 |
-| [`staff_branch_assignment`](#staff_branch_assignment) | organization | Relation | 3.2 (designed) | FR-ADM-03, FR-BR-38, BR-14 |
+| [`organization`](#organization) | organization | Mutable (tenant root) | `V202612071200` | FR-ADM-01, AS-02, AS-04 |
+| [`organization_setting`](#organization_setting) | organization | Mutable | 3.2 | FR-ADM-16 |
+| [`branch`](#branch) | organization | Mutable | 3.2 | FR-ADM-02 |
+| [`branch_opening_hours`](#branch_opening_hours) | organization | Mutable | 3.2 | FR-ADM-02, AS-32 |
+| [`staff_branch_assignment`](#staff_branch_assignment) | organization | Relation | 3.2 | FR-ADM-03, FR-BR-38, BR-14 |
+| [`category`](#category) | catalog | Mutable | 3.3 | FR-ADM-05, OQ-08 |
+| [`hsn_code`](#hsn_code) | catalog | Mutable | 3.3 | FR-ADM-06, ADR-006 |
+| [`gst_rate`](#gst_rate) | catalog | Effective-dated | 3.3 | FR-ADM-06, ADR-006, AS-05 |
+| [`product`](#product) | catalog | Mutable | 3.3 | FR-ADM-04 |
+| [`product_allergen`](#product_allergen) | catalog | Relation | 3.3 | FR-ADM-04 |
+| [`product_variant`](#product_variant) | catalog | Mutable | 3.3 | FR-ADM-04, OQ-09, OQ-19 |
+| [`variant_price`](#variant_price) | catalog | Effective-dated | 3.3 | FR-ADM-06, ADR-014, OQ-01 |
+| [`variant_cost`](#variant_cost) | catalog | Effective-dated (confidential) | 3.3 | FR-ADM-08, AS-25 |
+| [`branch_variant_availability`](#branch_variant_availability) | catalog | Mutable | 3.3 | FR-BR-01, FR-BR-02 |
+| [`product_image`](#product_image) | catalog | Insert/delete | 3.3 | FR-ADM-04, ADR-031 |
 | `flyway_schema_history` | (Flyway) | Managed by Flyway | Flyway itself | ADR-003 – never edit by hand |
 
 ---
@@ -554,7 +565,190 @@ Which branches a staff member works in (the brief's "user_branch_mapping"). One 
 
 ---
 
-## 6. Test-Only Tables
+## 6. Module: catalog (3.3)
+
+> **Status:** Accepted 08-Dec-2026 (fast mode); implementation in progress. Decisions: [ADR-055](../02-system-design/design-decisions.md#adr-055--catalog-model-products-variants-hsn-codes-allergens) – [ADR-061](../02-system-design/design-decisions.md#adr-061--schema-ready-for-branch-price-overrides-not-implemented). API: [catalog-api.md](../04-api-documentation/catalog-api.md).
+
+### 6.1 ER diagram
+
+```mermaid
+erDiagram
+    organization ||--o{ category : "owns"
+    organization ||--o{ hsn_code : "maintains"
+    hsn_code ||--|{ gst_rate : "rate history"
+    category ||--o{ product : "groups"
+    hsn_code ||--o{ product : "taxes"
+    product ||--|{ product_variant : "sold as"
+    product ||--o{ product_allergen : "contains"
+    product ||--o{ product_image : "shown with"
+    product_variant ||--o{ variant_price : "price history"
+    product_variant ||--o{ variant_cost : "cost history"
+    product_variant ||--o{ branch_variant_availability : "offered at"
+    branch ||--o{ branch_variant_availability : "offers"
+```
+
+### 6.2 Effective-dated periods (ADR-056)
+
+`variant_price`, `variant_cost` and `gst_rate` hold **half-open periods** `[effective_from, effective_to)`; `effective_to` `NULL` = open-ended. For one parent (variant or HSN code) the periods form one **contiguous timeline without overlaps**: a new period starts strictly after the start of the latest one, closes it (`effective_to` = new start) and becomes the open period. Started periods are never edited or deleted; only the **last** period may be cancelled **before it starts**, which reopens the previous one. Writers lock the parent row first (`SELECT … FOR UPDATE`), so concurrent changes are serialised; `(parent, effective_from)` is unique and `effective_to > effective_from` is checked as a database backstop.
+
+| Table | `effective_from` / `effective_to` type | Lookup key | Earliest allowed start |
+|-------|----------------------------------------|------------|------------------------|
+| `variant_price`, `variant_cost` | `DATETIME(6)` UTC instants | the instant of the sale or event | now (owner decision OQ-52) |
+| `gst_rate` | `DATE` (IST business days) | the IST business date of the sale (ADR-005, ADR-006) | today in IST |
+
+### category
+
+Product groups of the organization (FR-ADM-05, OQ-08). Branches only choose visibility and order (FR-BR-04, post-MVP).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | → `organization.id` |
+| `name` | `VARCHAR(100)` | N | – | For example `Cakes`; unique in the organization |
+| `description` | `VARCHAR(500)` | Y | – | |
+| `display_order` | `INT` | N | `0` | Order in lists (ascending); set by reordering |
+| `is_active` | `BOOLEAN` | N | `TRUE` | Inactive categories cannot receive new products |
+| standard mutable columns | | | | `created_*`, `updated_*`, `version` |
+
+Constraints: `uk_category_organization_id_name`, `uk_category_organization_id_id`, `fk_category_organization_id`, `ck_category_display_order` (`>= 0`).
+
+### hsn_code
+
+HSN codes the organization uses (ADR-006, AS-05). BakeFlow stores what the admin configures; it does not decide tax law.
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | → `organization.id` |
+| `code` | `VARCHAR(8)` | N | – | 4, 6 or 8 digits; unique in the organization; immutable |
+| `description` | `VARCHAR(200)` | N | – | |
+| standard mutable columns | | | | |
+
+Constraints: `uk_hsn_code_organization_id_code`, `uk_hsn_code_organization_id_id`, `fk_hsn_code_organization_id`, `ck_hsn_code_code_format` (`REGEXP_LIKE(code, '^([0-9]{4}|[0-9]{6}|[0-9]{8})$', 'c')`).
+
+### gst_rate
+
+GST rate history per HSN code (ADR-006). The rate is the **total** GST percentage; the CGST/SGST split is calculated at billing (3.8).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Same as the HSN code's (composite FK) |
+| `hsn_code_id` | `BIGINT` | N | – | → `hsn_code.id` |
+| `rate` | `DECIMAL(5,2)` | N | – | Percent, `0.00` – `99.99` (ADR-004) |
+| `effective_from` | `DATE` | N | – | First IST business day the rate applies |
+| `effective_to` | `DATE` | Y | – | First day it no longer applies (exclusive); `NULL` = open |
+| standard mutable columns | | | | |
+
+Constraints: `uk_gst_rate_hsn_code_id_effective_from`, `fk_gst_rate_org_hsn_code` (`(organization_id, hsn_code_id)` → `hsn_code(organization_id, id)`), `ck_gst_rate_rate` (`rate >= 0 AND rate < 100`), `ck_gst_rate_period` (`effective_to IS NULL OR effective_to > effective_from`).
+
+### product
+
+A product of the organization (FR-ADM-04). Every sellable item is a **variant** (OQ-09, AS-51).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | → `organization.id` |
+| `category_id` | `BIGINT` | N | – | → `category` (same organization) |
+| `hsn_code_id` | `BIGINT` | N | – | → `hsn_code` (same organization); all variants share it (ADR-055) |
+| `name` | `VARCHAR(150)` | N | – | Unique in the organization, for example `Black Forest Cake` |
+| `description` | `VARCHAR(2000)` | Y | – | |
+| `food_type` | `VARCHAR(10)` | N | – | `VEG`, `EGG` or `NON_VEG` (FSSAI veg/non-veg marking; `EGG` = eggetarian) |
+| `storage_type` | `VARCHAR(10)` | N | `'AMBIENT'` | `AMBIENT`, `CHILLED` or `FROZEN` |
+| `default_shelf_life_hours` | `INT` | N | – | 1 – 8,760; suggests batch expiry in 3.4 |
+| `is_active` | `BOOLEAN` | N | `TRUE` | Inactive products are not sold anywhere |
+| standard mutable columns | | | | |
+
+Constraints: `uk_product_organization_id_name`, `uk_product_organization_id_id`, `fk_product_org_category`, `fk_product_org_hsn_code` (composite), `ck_product_food_type`, `ck_product_storage_type` (case-sensitive `REGEXP_LIKE`), `ck_product_shelf_life` (`BETWEEN 1 AND 8760`).
+
+### product_allergen
+
+Allergens declared for a product (FSSAI labelling list; case-sensitive codes). Replaced as a set on product update.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `product_id` | `BIGINT` | N | → `product.id` (PK part 1) |
+| `allergen` | `VARCHAR(20)` | N | `GLUTEN`, `CRUSTACEANS`, `MILK`, `EGG`, `FISH`, `PEANUTS`, `TREE_NUTS`, `SOY`, `SULPHITES`, `SESAME` (PK part 2) |
+
+### product_variant
+
+A sellable item (OQ-09): for example `Black Forest Cake – 500 g`. Whole units only (OQ-19).
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Same as the product's (composite FK) |
+| `product_id` | `BIGINT` | N | – | → `product.id` |
+| `sku` | `VARCHAR(40)` | N | – | Upper case, unique in the organization, immutable; for example `CAKE-BF-500` |
+| `name` | `VARCHAR(100)` | N | – | Unique within the product, for example `500 g` |
+| `display_order` | `INT` | N | `0` | |
+| `is_active` | `BOOLEAN` | N | `TRUE` | |
+| standard mutable columns | | | | |
+
+Constraints: `uk_product_variant_organization_id_sku`, `uk_product_variant_product_id_name`, `uk_product_variant_organization_id_id`, `fk_product_variant_org_product`, `ck_product_variant_sku_format` (`REGEXP_LIKE(sku, '^[A-Z0-9][A-Z0-9-]{1,39}$', 'c')`).
+
+### variant_price
+
+GST-inclusive selling price history (FR-ADM-06, OQ-01, ADR-014). Never changed by discounts.
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Same as the variant's |
+| `variant_id` | `BIGINT` | N | – | → `product_variant.id` |
+| `branch_id` | `BIGINT` | Y | – | **Reserved for branch overrides (OQ-07, post-MVP); always `NULL` now** (ADR-061) |
+| `amount` | `DECIMAL(12,2)` | N | – | ₹, GST-inclusive, `> 0`; paise allowed (OQ-54) |
+| `effective_from` | `DATETIME(6)` | N | – | UTC instant |
+| `effective_to` | `DATETIME(6)` | Y | – | Exclusive; `NULL` = open |
+| standard mutable columns | | | | |
+
+Constraints: `uk_variant_price_variant_id_effective_from`, `fk_variant_price_org_variant`, `ck_variant_price_amount` (`> 0`), `ck_variant_price_period`, `ck_variant_price_no_branch_override` (`branch_id IS NULL`; dropped when OQ-07 is built).
+
+### variant_cost
+
+Standard unit cost history (FR-ADM-08, AS-25). **Confidential:** only roles with `CATALOG_COST_VIEW` can read it (ADR-057).
+
+Same columns as `variant_price` without `branch_id`; `amount >= 0`. Constraints `uk_variant_cost_variant_id_effective_from`, `fk_variant_cost_org_variant`, `ck_variant_cost_amount`, `ck_variant_cost_period`.
+
+### branch_variant_availability
+
+Which variants a branch sells (FR-BR-02). A missing row means "not available".
+
+| Column | Type | Null | Default | Description |
+|--------|------|------|---------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | – | Primary key |
+| `organization_id` | `BIGINT` | N | – | Composite FKs to branch and variant |
+| `branch_id` | `BIGINT` | N | – | → `branch.id` |
+| `variant_id` | `BIGINT` | N | – | → `product_variant.id` |
+| `available_pos` | `BOOLEAN` | N | `FALSE` | Sold at the counter |
+| `available_online` | `BOOLEAN` | N | `FALSE` | Offered online (MVP-B) |
+| `low_stock_threshold` | `INT` | N | `0` | Units; used for low-stock alerts from 3.4/3.6 |
+| standard mutable columns | | | | |
+
+Constraints: `uk_branch_variant_availability_branch_id_variant_id`, `fk_branch_variant_availability_org_branch` (→ `branch(organization_id, id)`), `fk_branch_variant_availability_org_variant` (→ `product_variant(organization_id, id)`), `ck_branch_variant_availability_threshold` (`BETWEEN 0 AND 100000`).
+
+### product_image
+
+Image metadata; the file lives in `FileStorage` (ADR-031, ADR-059). Insert or delete only.
+
+| Column | Type | Null | Description |
+|--------|------|------|-------------|
+| `id` | `BIGINT AUTO_INCREMENT` | N | Primary key |
+| `organization_id` | `BIGINT` | N | Same as the product's |
+| `product_id` | `BIGINT` | N | → `product.id` |
+| `storage_key` | `VARCHAR(64)` | N | Random server-generated key, for example `5f0c…e2.jpg`; unique; the public URL part |
+| `content_type` | `VARCHAR(20)` | N | `image/jpeg` or `image/png` (detected from content) |
+| `size_bytes` | `INT` | N | After re-encoding |
+| `width`, `height` | `INT` | N | Pixels |
+| `display_order` | `INT` | N | `0` = main image |
+| `created_at`, `created_by` | | N | |
+
+Constraints: `uk_product_image_storage_key`, `fk_product_image_org_product`, `ck_product_image_content_type`, `ck_product_image_storage_key` (`^[0-9a-f]{32}\.(jpg|png)$`).
+
+---
+
+## 7. Test-Only Tables
 
 Created only in the test database from `src/test/resources/db/testmigration`, which is added to the Flyway locations only by `application-test.yml`. They never exist in development or production.
 
@@ -564,7 +758,7 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 
 ---
 
-## 7. Flyway Migration History
+## 8. Flyway Migration History
 
 | Version | File | Module | Description |
 |---------|------|--------|-------------|

@@ -11,9 +11,10 @@ This is the **reviewed source of truth** for which role holds which permission. 
 3. [Permissions in Effect (3.1)](#3-permissions-in-effect-31)
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
 5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-implemented)
-6. [Planned Permission Families (indicative)](#6-planned-permission-families-indicative)
-7. [How a Module Adds Permissions](#7-how-a-module-adds-permissions)
-8. [Rules](#8-rules)
+6. [Module 3.3 – Catalog Permissions](#6-module-33--catalog-permissions-accepted)
+7. [Planned Permission Families (indicative)](#7-planned-permission-families-indicative)
+8. [How a Module Adds Permissions](#8-how-a-module-adds-permissions)
+9. [Rules](#9-rules)
 
 ---
 
@@ -113,14 +114,29 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 
 "Who manages whom" for the staff endpoints is enforced by `StaffManagementPolicy` in the service (it depends on the target, so it cannot be an annotation).
 
-## 6. Planned Permission Families (indicative)
+## 6. Module 3.3 – Catalog Permissions (accepted)
 
-**Not seeded yet.** 3.2's permissions moved to section 5. Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
+**Status: Accepted 08-Dec-2026 (owner decision OQ-53).** Seeded by `V…__catalog_seed_permissions.sql`. SUPER_ADMIN has none (no organization; platform support does not need the catalog).
+
+| Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
+|------------|-------------|:-:|:-:|:-:|:-:|
+| `CATALOG_VIEW` | Categories, HSN codes and GST rates, products, variants, prices (no costs) | — | ✅ | ✅ | ✅ |
+| `CATALOG_MANAGE` | Create/edit/order/deactivate categories, products, variants; images | — | ✅ | — | — |
+| `CATALOG_TAX_MANAGE` | HSN codes and GST rates | — | ✅ | — | — |
+| `CATALOG_PRICE_MANAGE` | Schedule and cancel selling prices | — | ✅ | — | — |
+| `CATALOG_COST_VIEW` | Read standard unit costs (confidential, ADR-057) | — | ✅ | — | — |
+| `CATALOG_COST_MANAGE` | Schedule and cancel standard unit costs | — | ✅ | — | — |
+| `CATALOG_AVAILABILITY_VIEW` | Branch catalog (branch-scoped read) | — | ✅ | ✅ | ✅ |
+| `CATALOG_AVAILABILITY_MANAGE` | Branch availability and low-stock thresholds (branch-scoped write) | — | ✅ | ✅ | — |
+
+Branch-scoped endpoints add the ADR-048 rules: branch roles only for assigned active branches.
+
+## 7. Planned Permission Families (indicative)
+
+**Not seeded yet.** 3.2's permissions are in section 5, 3.3's in section 6. Each module's design step finalises its own list. These rows show the intended shape so the model is checked against real needs (derived from the capability matrix in user-roles-and-personas.md §5).
 
 | Planned permission | Module | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |--------------------|--------|:-:|:-:|:-:|:-:|
-| `CATALOG_PRODUCT_MANAGE` | catalog (3.3) | — | ✅ | — | — |
-| `CATALOG_PRODUCT_VIEW` | catalog (3.3) | ✅ | ✅ | ✅ | ✅ |
 | `INVENTORY_BATCH_VIEW` | inventory (3.4) | ✅ | ✅ | ✅ | ✅ |
 | `INVENTORY_ADJUSTMENT_RECORD` | inventory (3.6) | — | ✅ | ✅ | ✅ |
 | `INVENTORY_ADJUSTMENT_APPROVE` | inventory (3.6) | — | ✅ | ✅ | — |
@@ -130,7 +146,7 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 
 Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` for a BRANCH_MANAGER) are limited by scope and business rules in the service, not by separate permission codes, unless the module design decides a separate code is clearer.
 
-## 7. How a Module Adds Permissions
+## 8. How a Module Adds Permissions
 
 1. **Design step:** add the permissions to section 3 (role columns filled) and the endpoints to section 4. The owner reviews.
 2. **Code:** constants in `com.bakeflow.<module>.<Module>Permissions` (root package, published), for example `public static final String INVENTORY_ADJUSTMENT_APPROVE = "INVENTORY_ADJUSTMENT_APPROVE";`.
@@ -140,7 +156,7 @@ Rows with different reach for different roles (for example `AUTH_STAFF_MANAGE` f
 
 Changing a grant later is a new migration, with the change recorded here and in the change log.
 
-## 8. Rules
+## 9. Rules
 
 1. **Explicit grants only.** No wildcard, no role hierarchy. SUPER_ADMIN holds only what is listed, so platform operators do not silently gain day-to-day branch powers (roles doc §3.1: "does not bill customers or change branch stock").
 2. **Deny by default.** A controller method without a permission annotation fails the build (ADR-042).

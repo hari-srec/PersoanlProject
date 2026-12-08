@@ -60,6 +60,13 @@
 53. [ADR-052 – Development data from a dev-only Java seeder](#adr-052--development-data-from-a-dev-only-java-seeder)
 54. [ADR-053 – `audit_log` stays without foreign keys](#adr-053--audit_log-stays-without-foreign-keys)
 55. [ADR-054 – Coverage thresholds enforced in the build](#adr-054--coverage-thresholds-enforced-in-the-build)
+56. [ADR-055 – Catalog model: products, variants, HSN codes, allergens](#adr-055--catalog-model-products-variants-hsn-codes-allergens)
+57. [ADR-056 – Effective-dated prices, costs and GST rates: contiguous append-only timelines](#adr-056--effective-dated-prices-costs-and-gst-rates-contiguous-append-only-timelines)
+58. [ADR-057 – Standard costs are confidential and served by separate endpoints only](#adr-057--standard-costs-are-confidential-and-served-by-separate-endpoints-only)
+59. [ADR-058 – A variant is offered at a branch only while it is sellable](#adr-058--a-variant-is-offered-at-a-branch-only-while-it-is-sellable)
+60. [ADR-059 – Product images: JPEG/PNG only, re-encoded, random keys, public read by key](#adr-059--product-images-jpegpng-only-re-encoded-random-keys-public-read-by-key)
+61. [ADR-060 – Catalog read API for other modules; organization status and directory APIs](#adr-060--catalog-read-api-for-other-modules-organization-status-and-directory-apis)
+62. [ADR-061 – Schema ready for branch price overrides, not implemented](#adr-061--schema-ready-for-branch-price-overrides-not-implemented)
 56. [How to Add a New ADR](#how-to-add-a-new-adr)
 
 ---
@@ -132,6 +139,13 @@ Where the architect has a concern about an accepted decision, it is written unde
 | ADR-052 | Development data from a dev-only Java seeder | Accepted (3.2 design) | – | see ADR |
 | ADR-053 | `audit_log` stays without foreign keys | Accepted (3.2 design) | NFR-29, NFR-31 | see ADR |
 | ADR-054 | Coverage thresholds enforced in the build | Accepted (3.2 design) | NFR-41 | see ADR |
+| ADR-055 | Catalog model: products, variants, HSN codes, allergens | Accepted (3.3 design) | FR-ADM-04, 05, 06 | see ADR |
+| ADR-056 | Effective-dated prices, costs and GST rates: contiguous append-only timelines | Accepted (3.3 design) | ADR-006, ADR-014 | see ADR |
+| ADR-057 | Standard costs are confidential and served by separate endpoints only | Accepted (3.3 design) | FR-ADM-08 | see ADR |
+| ADR-058 | A variant is offered at a branch only while it is sellable | Accepted (3.3 design) | FR-BR-02 | see ADR |
+| ADR-059 | Product images: JPEG/PNG only, re-encoded, random keys, public read by key | Accepted (3.3 design) | ADR-031, AS-34 | see ADR |
+| ADR-060 | Catalog read API for other modules; organization status and directory APIs | Accepted (3.3 design) | NFR-42 | see ADR |
+| ADR-061 | Schema ready for branch price overrides, not implemented | Accepted (3.3 design) | OQ-07 | see ADR |
 
 ---
 
@@ -767,6 +781,59 @@ Where the architect has a concern about an accepted decision, it is written unde
 - **Decision:** Merge unit and integration coverage (`jacoco:merge`) and run `jacoco:check` in `verify`: **whole backend ≥ 80 % lines and ≥ 70 % branches; `..application..` packages ≥ 85 % lines**; generated MapStruct classes and `package-info` excluded. The 90 % rules for critical modules are added in those modules (3.5, 3.8, 3.12).
 - **Alternatives considered:** *exactly the NFR (70 %)* (below today's level, so it would allow coverage to fall a long way unnoticed); *per-class minimums* (noisy for small classes).
 - **Consequences:** ✅ Coverage cannot erode silently; CI fails with the uncovered packages listed. ⚠️ Thresholds may need a documented adjustment if a module is legitimately hard to test.
+
+## ADR-055 – Catalog model: products, variants, HSN codes, allergens
+
+- **Status:** Accepted (3.3 design, fast mode, 08-Dec-2026)
+- **Context:** FR-ADM-04/05/06, OQ-08 (categories per organization), OQ-09 (variants from day one), OQ-19 (whole units), ADR-006 (rates per HSN code).
+- **Decision:** New module **`catalog`** (depends on organization, auth, audit, shared). A **product** belongs to one organization category and one **HSN code**; all its **variants** share that HSN code ("each variant references an HSN code" through its product). Every sellable item is a **variant** with an organization-unique, immutable upper-case **SKU**; quantities are whole units. Food type `VEG`/`EGG`/`NON_VEG`, storage type `AMBIENT`/`CHILLED`/`FROZEN`, `default_shelf_life_hours` (1–8,760) and allergens (FSSAI list as codes in `product_allergen`) live on the product. GST rates live in `gst_rate` per HSN code (ADR-006); the rate is the total percentage, the CGST/SGST split is calculated at billing (3.8). HSN codes are organization data (each tenant's admin configures them). All tables are organization-owned with composite foreign keys (ADR-049).
+- **Alternatives considered:** *HSN/rate per variant* (variants of one product never differ in tax; more data entry); *shelf life per variant* (not needed for bakery sizes; can be added as an optional override); *allergens as a comma string* (no validation).
+- **Consequences:** ✅ One place per fact; rates change without touching products. ⚠️ A product whose variants needed different HSN codes would have to be split into two products.
+
+## ADR-056 – Effective-dated prices, costs and GST rates: contiguous append-only timelines
+
+- **Status:** Accepted (3.3 design, fast mode; OQ-52 owner decision)
+- **Context:** ADR-006 and ADR-014 require history kept forever and point-in-time lookups; the owner requires no overlapping periods, concurrency safety and no back-dating.
+- **Decision:**
+  - Periods are **half-open** `[effective_from, effective_to)`, `effective_to NULL` = open-ended. Per parent (variant for price/cost, HSN code for rates) they form one **contiguous timeline**.
+  - **Granularity:** prices and costs use **UTC instants** (`DATETIME(6)`), starting now or at a scheduled future time; GST rates use **IST dates** (`DATE`), today or later, and are looked up with the IST business date of the sale (ADR-005).
+  - **Adding** a period: the service locks the parent row (`PESSIMISTIC_WRITE`, `SELECT … FOR UPDATE`), rejects a start before now/today (`422 CATALOG_EFFECTIVE_DATE_IN_PAST`, with 5 s clock tolerance for instants) or not after the latest period's start (`409 CATALOG_PERIOD_CONFLICT`), sets the latest period's `effective_to` to the new start and inserts the new open period, in one transaction.
+  - **Cancelling:** only the last period, only before it starts; the previous period becomes open-ended again. Started periods are never edited or deleted.
+  - **Database backstop:** unique `(parent, effective_from)` and `effective_to > effective_from`; a concurrency test proves no overlaps under parallel writes.
+- **Alternatives considered:** *exclusion constraints* (not available in MySQL); *triggers* (hidden logic, hard to test); *optimistic locking only* (two inserts do not conflict on a version); *dates for prices* (no immediate mid-day price change).
+- **Consequences:** ✅ Overlap-free by construction, cheap point-in-time queries (`from <= t < to`). ⚠️ A wrongly entered started period can only be corrected by a newer period (history shows the correction).
+
+## ADR-057 – Standard costs are confidential and served by separate endpoints only
+
+- **Status:** Accepted (3.3 design, fast mode; OQ-53 owner decision)
+- **Context:** Standard unit cost (FR-ADM-08) reveals margins; only ORG_ADMIN may see it.
+- **Decision:** New permissions `CATALOG_COST_VIEW` / `CATALOG_COST_MANAGE` (ORG_ADMIN only). Cost data is returned **only** by `/variants/{variantId}/costs`; **no other response type has a cost field** (no conditional serialisation). A test checks every endpoint that returns variant data for every role and asserts no cost appears. The published `CatalogApi.standardCostAt` is server-side only. Cost audit rows contain amounts, so the audit viewer (3.15) must filter them by `CATALOG_COST_VIEW`.
+- **Alternatives considered:** *nullable cost fields filled by role* (one forgotten check leaks data; `null` vs absent is easy to get wrong); *JSON views* (implicit, easy to misconfigure).
+- **Consequences:** ✅ A leak would need a new endpoint, which the permission check and the test cover. ⚠️ The admin UI makes one extra request for costs.
+
+## ADR-058 – A variant is offered at a branch only while it is sellable
+
+- **Status:** Accepted (3.3 design, fast mode; OQ-55 owner decision)
+- **Decision:** Switching a variant on for POS or online at a branch requires an active product and variant, a **current price** and a **current GST rate** for its HSN code (`409 CATALOG_VARIANT_NOT_SELLABLE` / `CATALOG_VARIANT_INACTIVE`). Because started periods cannot be removed (ADR-056), a sellable variant stays sellable until it is deactivated. `CatalogApi.isSoldAt` re-checks everything at the time of the sale.
+- **Consequences:** ✅ The POS never lists an item it cannot bill. ⚠️ Setting up a product needs price and tax before branches can offer it.
+
+## ADR-059 – Product images: JPEG/PNG only, re-encoded, random keys, public read by key
+
+- **Status:** Accepted (3.3 design, fast mode; implements ADR-031)
+- **Decision:** `shared.storage.FileStorage` (store, open, delete by key) with `LocalDiskFileStorage` (`bakeflow.storage.local.root`). Uploads: type **detected from the magic bytes** (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`) — file name and declared type are ignored; ≤ 2 MB (multipart limit and service check); image dimensions read from the header before decoding, ≤ 4,000 × 4,000 px (decompression bombs); decoded and **re-encoded** with the JDK's ImageIO, which drops EXIF/GPS and any appended payload; stored under a **random 128-bit key** (`<32 hex>.jpg|png`); the original file name is never stored or used in paths. Keys are validated by a strict pattern and resolved paths must stay inside the storage root. **Reading** `GET /api/v1/product-images/{key}` is **public** (product photos are not secret and will appear on the storefront, 3.9; `<img>` tags cannot send bearer tokens) with `nosniff`, `inline` and long immutable caching. WebP is not accepted in the MVP (the JDK cannot decode it; a codec library would be a new dependency).
+- **Consequences:** ✅ No user-controlled bytes or names are served as-is. ⚠️ Anyone with an image URL can fetch that image (acceptable for product photos).
+
+## ADR-060 – Catalog read API for other modules; organization status and directory APIs
+
+- **Status:** Accepted (3.3 design, fast mode)
+- **Decision:** `catalog` publishes `CatalogApi` (`pricingAt`, `isSoldAt`, `variantInfo`, `standardCostAt`; catalog-api.md §9), always scoped by `organizationId`. `organization` publishes two small APIs used by catalog (and later modules): `OrganizationAccessApi.requireActive(organizationId)` (`404` unknown / `403 ORGANIZATION_INACTIVE`, from current data) and `OrganizationDirectoryApi` (find an organization by display name and list its branches; used by dev seeders and later reports). Catalog services receive the caller (`AuthenticatedStaff`) explicitly, so the dev seeder can call them without a security context.
+- **Consequences:** ✅ No module reads another module's tables; dependency direction catalog → organization → auth.
+
+## ADR-061 – Schema ready for branch price overrides, not implemented
+
+- **Status:** Accepted (3.3 design, fast mode; OQ-07)
+- **Decision:** `variant_price.branch_id` exists (nullable) but a check constraint keeps it `NULL` until branch overrides (FR-ADM-07, FR-BR-03) are built post-MVP. Lookups already take the branch into account in their signature (`pricingAt` callers pass the organization; branch-aware lookup will be added with the feature, falling back to the organization price).
+- **Consequences:** ✅ No table redesign later; the override migration drops the check and widens the unique key.
 
 ---
 
