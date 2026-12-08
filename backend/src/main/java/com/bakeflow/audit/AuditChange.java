@@ -1,4 +1,4 @@
-package com.bakeflow.organization.application;
+package com.bakeflow.audit;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,9 +10,9 @@ import org.jspecify.annotations.Nullable;
  * change", CLAUDE.md). Snapshots are built from explicit field lists, never from whole entities, so no secret can
  * slip in.
  */
-record AuditChange(Map<String, @Nullable Object> before, Map<String, @Nullable Object> after) {
+public record AuditChange(Map<String, @Nullable Object> before, Map<String, @Nullable Object> after) {
 
-    static AuditChange between(Map<String, @Nullable Object> before, Map<String, @Nullable Object> after) {
+    public static AuditChange between(Map<String, @Nullable Object> before, Map<String, @Nullable Object> after) {
         Map<String, @Nullable Object> changedBefore = new LinkedHashMap<>();
         Map<String, @Nullable Object> changedAfter = new LinkedHashMap<>();
         for (Map.Entry<String, @Nullable Object> entry : after.entrySet()) {
@@ -25,7 +25,7 @@ record AuditChange(Map<String, @Nullable Object> before, Map<String, @Nullable O
         return new AuditChange(changedBefore, changedAfter);
     }
 
-    boolean isEmpty() {
+    public boolean isEmpty() {
         return after.isEmpty();
     }
 }

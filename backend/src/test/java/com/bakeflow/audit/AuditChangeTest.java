@@ -1,4 +1,4 @@
-package com.bakeflow.organization.application;
+package com.bakeflow.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

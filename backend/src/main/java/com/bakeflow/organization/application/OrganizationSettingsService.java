@@ -1,5 +1,6 @@
 package com.bakeflow.organization.application;
 
+import com.bakeflow.audit.AuditChange;
 import com.bakeflow.audit.AuditEntryRequest;
 import com.bakeflow.audit.AuditRecorder;
 import com.bakeflow.auth.AuthenticatedStaff;
