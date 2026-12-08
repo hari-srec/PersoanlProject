@@ -1,15 +1,30 @@
+import { Link } from 'react-router';
 import { useAuthState } from '../features/auth';
+import { ADMIN_PERMISSIONS, hasAny } from '../features/admin/permissions';
+import { useCurrentBranch } from '../features/branches';
 
-/** Placeholder start page for signed-in staff; business areas arrive with later modules. */
+/** Start page for signed-in staff: current branch and the way into the admin area. */
 export function HomePage() {
   const { session } = useAuthState();
+  const { branch } = useCurrentBranch();
+  const isBranchRole = session?.user.role.scope === 'BRANCH';
   return (
-    <section>
+    <section className="space-y-3">
       <h1 className="text-cocoa-900 text-2xl font-bold">Welcome, {session?.user.fullName}</h1>
-      <p className="text-cocoa-700 mt-2">
-        You are signed in as {session?.user.role.name}. Branch and admin screens are added in the
-        next modules.
+      <p className="text-cocoa-700">
+        You are signed in as {session?.user.role.name}
+        {branch ? ` at ${branch.name}` : ''}.
       </p>
+      {isBranchRole && !branch && (
+        <p role="status" className="bg-cream-100 rounded-md p-3 text-sm">
+          You are not assigned to an active branch. Ask your manager to assign you.
+        </p>
+      )}
+      {hasAny(session?.user.permissions, ADMIN_PERMISSIONS) && (
+        <Link to="/admin" className="text-crust-600 font-medium hover:underline">
+          Administration
+        </Link>
+      )}
     </section>
   );
 }
