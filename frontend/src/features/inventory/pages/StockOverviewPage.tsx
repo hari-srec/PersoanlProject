@@ -20,6 +20,7 @@ import type { Batch, StockSummary } from '../types';
 export function StockOverviewPage() {
   const { session } = useAuthState();
   const canReceive = session?.user.permissions.includes(INVENTORY.stockReceive) ?? false;
+  const canAdjust = session?.user.permissions.includes(INVENTORY.adjustmentRecord) ?? false;
   const { branch } = useCurrentBranch();
   const branchId = branch?.id ?? 0;
   const stock = useQuery<StockSummary[], ApiError>({
@@ -42,6 +43,14 @@ export function StockOverviewPage() {
       <PageTitle
         actions={
           <>
+            <Link to="/branch/stock/alerts" className={secondaryButtonClass}>
+              Alerts
+            </Link>
+            {canAdjust && (
+              <Link to="/branch/stock/adjustments" className={secondaryButtonClass}>
+                Adjustments
+              </Link>
+            )}
             <Link to="/branch/stock/movements" className={secondaryButtonClass}>
               Movement history
             </Link>

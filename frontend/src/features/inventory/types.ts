@@ -99,3 +99,100 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
   EXPIRY_WRITE_OFF: 'Expired – written off',
   TRANSFER_OUT: 'Transfer out',
 };
+
+export type AdjustmentDirection = 'INCREASE' | 'DECREASE';
+export type AdjustmentReason =
+  'COUNT_CORRECTION' | 'FOUND_STOCK' | 'RECEIPT_CORRECTION' | 'QUALITY_HOLD' | 'OTHER';
+export type AdjustmentStatus = 'APPLIED' | 'PENDING' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
+
+/** inventory-api.md §9. Cost fields are filled only for roles with CATALOG_COST_VIEW; the UI never shows them. */
+export interface Adjustment {
+  id: number;
+  batchId: number;
+  batchNumber: string;
+  variantId: number;
+  sku: string;
+  productName: string;
+  variantName: string;
+  direction: AdjustmentDirection;
+  quantity: number;
+  reason: AdjustmentReason;
+  comment: string;
+  status: AdjustmentStatus;
+  requiresApproval: boolean;
+  requestedBy: string | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionComment: string | null;
+  appliedAt: string | null;
+  version: number;
+}
+
+export interface AdjustmentInput {
+  batchId: number;
+  direction: AdjustmentDirection;
+  quantity: number;
+  reason: AdjustmentReason;
+  comment: string;
+}
+
+export interface WriteOff {
+  id: number;
+  batchId: number;
+  batchNumber: string;
+  variantId: number;
+  sku: string;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  createdAt: string;
+}
+
+export interface LowStockAlert {
+  variantId: number;
+  sku: string;
+  productName: string;
+  variantName: string;
+  sellableQuantity: number;
+  threshold: number;
+}
+
+export interface Alerts {
+  nearExpiry: Batch[];
+  expired: Batch[];
+  lowStock: LowStockAlert[];
+  blocked: Batch[];
+  pendingAdjustments: Adjustment[];
+  nearExpiryHours: number;
+}
+
+export interface AlertSummary {
+  nearExpiry: number;
+  expired: number;
+  lowStock: number;
+  blocked: number;
+  pendingAdjustments: number;
+  total: number;
+}
+
+/** Reasons and the directions they allow (OQ-61). */
+export const REASONS: Record<
+  AdjustmentReason,
+  { label: string; directions: AdjustmentDirection[] }
+> = {
+  COUNT_CORRECTION: { label: 'Count correction', directions: ['INCREASE', 'DECREASE'] },
+  FOUND_STOCK: { label: 'Found stock', directions: ['INCREASE'] },
+  RECEIPT_CORRECTION: { label: 'Receipt correction', directions: ['INCREASE', 'DECREASE'] },
+  QUALITY_HOLD: { label: 'Quality hold', directions: ['DECREASE'] },
+  OTHER: { label: 'Other (explain in the comment)', directions: ['INCREASE', 'DECREASE'] },
+};
+
+export const ADJUSTMENT_STATUS_LABELS: Record<AdjustmentStatus, string> = {
+  APPLIED: 'Applied',
+  PENDING: 'Waiting for approval',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired (not decided in 48 h)',
+};

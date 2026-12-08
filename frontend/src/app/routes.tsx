@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { ChangePasswordPage, LoginPage, RequireAuth, UserMenu } from '../features/auth';
 import { BranchSwitcher } from '../features/branches';
+import { AlertBadge } from '../features/inventory';
 import { StatusPage } from '../features/system';
 import { AppLayout } from '../shared/components/layout/AppLayout';
 import { NotFoundPage } from '../shared/components/NotFoundPage';
@@ -13,6 +14,7 @@ export const routes: RouteObject[] = [
       <AppLayout
         headerEnd={
           <div className="ml-auto flex items-center gap-4">
+            <AlertBadge />
             <BranchSwitcher />
             <UserMenu />
           </div>

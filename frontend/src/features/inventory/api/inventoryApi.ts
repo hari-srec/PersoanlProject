@@ -1,6 +1,16 @@
 import { httpClient } from '../../../shared/lib/httpClient';
 import type { Page } from '../../admin/types';
-import type { Batch, Movement, ReceiptInput, StockSummary } from '../types';
+import type {
+  Adjustment,
+  AdjustmentInput,
+  Alerts,
+  AlertSummary,
+  Batch,
+  Movement,
+  ReceiptInput,
+  StockSummary,
+  WriteOff,
+} from '../types';
 import type { MovementFilters } from './inventoryKeys';
 
 const base = (branchId: number) => `/branches/${branchId}/inventory`;
@@ -37,5 +47,50 @@ export const inventoryApi = {
         },
       })
     ).data;
+  },
+
+  async adjust(branchId: number, input: AdjustmentInput): Promise<Adjustment> {
+    return (await httpClient.post<Adjustment>(`${base(branchId)}/adjustments`, input)).data;
+  },
+  async adjustments(branchId: number, status: string, page: number): Promise<Page<Adjustment>> {
+    return (
+      await httpClient.get<Page<Adjustment>>(`${base(branchId)}/adjustments`, {
+        params: { status: status || undefined, page, size: 50 },
+      })
+    ).data;
+  },
+  async decide(
+    branchId: number,
+    adjustment: Adjustment,
+    action: 'approve' | 'reject' | 'cancel',
+    comment: string | null,
+  ): Promise<Adjustment> {
+    return (
+      await httpClient.post<Adjustment>(
+        `${base(branchId)}/adjustments/${adjustment.id}/${action}`,
+        {
+          comment,
+          version: adjustment.version,
+        },
+      )
+    ).data;
+  },
+  async writeOff(branchId: number, batchIds: number[]): Promise<WriteOff[]> {
+    return (await httpClient.post<WriteOff[]>(`${base(branchId)}/expiry-write-offs`, { batchIds }))
+      .data;
+  },
+  async setBlocked(branchId: number, batch: Batch, block: boolean, reason: string): Promise<Batch> {
+    return (
+      await httpClient.post<Batch>(
+        `${base(branchId)}/batches/${batch.id}/${block ? 'block' : 'unblock'}`,
+        { reason, version: batch.version },
+      )
+    ).data;
+  },
+  async alerts(branchId: number): Promise<Alerts> {
+    return (await httpClient.get<Alerts>(`${base(branchId)}/alerts`)).data;
+  },
+  async alertSummary(branchId: number): Promise<AlertSummary> {
+    return (await httpClient.get<AlertSummary>(`${base(branchId)}/alerts/summary`)).data;
   },
 };

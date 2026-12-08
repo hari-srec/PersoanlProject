@@ -1,6 +1,12 @@
 import type { StaffProfile } from '../../shared/auth';
-import type { Batch, Movement, StockSummary } from '../../features/inventory/types';
-import { branchStaff } from './adminFixtures';
+import type {
+  Adjustment,
+  Alerts,
+  Batch,
+  Movement,
+  StockSummary,
+} from '../../features/inventory/types';
+import { branchManager, branchStaff } from './adminFixtures';
 
 /** Branch staff with the catalog read and both inventory permissions (permission-matrix.md §7). */
 export function inventoryStaff(extra: string[] = ['INVENTORY_STOCK_RECEIVE']): StaffProfile {
@@ -90,3 +96,72 @@ export function movement(overrides: Partial<Movement> = {}): Movement {
 }
 
 export { hours };
+
+/** Branch manager with all inventory permissions (approve, block). */
+export function inventoryManager(): StaffProfile {
+  const base = branchManager();
+  return {
+    ...base,
+    permissions: [
+      ...base.permissions,
+      'CATALOG_VIEW',
+      'CATALOG_AVAILABILITY_VIEW',
+      'INVENTORY_BATCH_VIEW',
+      'INVENTORY_STOCK_RECEIVE',
+      'INVENTORY_ADJUSTMENT_RECORD',
+      'INVENTORY_ADJUSTMENT_APPROVE',
+      'INVENTORY_EXPIRY_WRITE_OFF',
+      'INVENTORY_BATCH_BLOCK',
+    ],
+  };
+}
+
+export function adjustment(overrides: Partial<Adjustment> = {}): Adjustment {
+  return {
+    id: 77,
+    batchId: 901,
+    batchNumber: 'TNG-261208-0001',
+    variantId: 100,
+    sku: 'CAKE-BF-500',
+    productName: 'Black Forest Cake',
+    variantName: '500 g',
+    direction: 'DECREASE',
+    quantity: 8,
+    reason: 'COUNT_CORRECTION',
+    comment: 'shelf count 12',
+    status: 'PENDING',
+    requiresApproval: true,
+    requestedBy: 'STAFF:4',
+    createdAt: hours(-1),
+    expiresAt: hours(47),
+    decidedBy: null,
+    decidedAt: null,
+    decisionComment: null,
+    appliedAt: null,
+    version: 0,
+    ...overrides,
+  };
+}
+
+export function alerts(overrides: Partial<Alerts> = {}): Alerts {
+  return {
+    nearExpiry: [batch({ id: 2, batchNumber: 'TNG-261208-0002', expiresAt: hours(2) })],
+    expired: [
+      batch({ id: 1, batchNumber: 'TNG-261207-0004', expired: true, expiresAt: hours(-2) }),
+    ],
+    lowStock: [
+      {
+        variantId: 101,
+        sku: 'BUN-1',
+        productName: 'Milk Bun',
+        variantName: 'Single',
+        sellableQuantity: 2,
+        threshold: 10,
+      },
+    ],
+    blocked: [],
+    pendingAdjustments: [adjustment()],
+    nearExpiryHours: 4,
+    ...overrides,
+  };
+}

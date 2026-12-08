@@ -8,6 +8,10 @@ export const inventoryKeys = {
     [...inventoryKeys.branch(branchId), 'batches', variantId, includeClosed] as const,
   movements: (branchId: number, filters: MovementFilters) =>
     [...inventoryKeys.branch(branchId), 'movements', filters] as const,
+  adjustments: (branchId: number, status: string, page: number) =>
+    [...inventoryKeys.branch(branchId), 'adjustments', status, page] as const,
+  alerts: (branchId: number) => [...inventoryKeys.branch(branchId), 'alerts'] as const,
+  alertSummary: (branchId: number) => [...inventoryKeys.branch(branchId), 'alert-summary'] as const,
 };
 
 export interface MovementFilters {
