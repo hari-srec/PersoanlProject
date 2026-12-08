@@ -47,8 +47,11 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("dev")
-@Order(Ordered.LOWEST_PRECEDENCE)
+@Order(CatalogDevDataSeeder.ORDER)
 class CatalogDevDataSeeder implements ApplicationRunner {
+
+    /** After the organization seeder, before the inventory seeder (3.4). */
+    static final int ORDER = Ordered.LOWEST_PRECEDENCE - 50;
 
     static final String ORGANIZATION = "Chennai Delights Bakery";
     static final String PLACEHOLDER = "PLACEHOLDER – not a real HSN code or rate; confirm with your accountant";

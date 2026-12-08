@@ -3,6 +3,7 @@ package com.bakeflow.catalog;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,6 +27,9 @@ public interface CatalogApi {
 
     /** {@link #variantInfo} for several variants in one look-up; unknown IDs are left out of the map. */
     Map<Long, VariantInfo> variantInfos(long organizationId, Collection<Long> variantIds);
+
+    /** IDs of the variants switched on at the branch for POS or online (availability flags only), ascending. */
+    List<Long> availableVariantIds(long organizationId, long branchId);
 
     /** Standard unit cost in force at {@code at} (wastage, margins); never sent to clients without the permission. */
     Optional<BigDecimal> standardCostAt(long organizationId, long variantId, Instant at);

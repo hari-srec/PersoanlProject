@@ -4,6 +4,7 @@ import com.bakeflow.catalog.CatalogApi;
 import com.bakeflow.catalog.SalesChannel;
 import com.bakeflow.catalog.VariantInfo;
 import com.bakeflow.catalog.VariantPricing;
+import com.bakeflow.catalog.domain.BranchVariantAvailability;
 import com.bakeflow.catalog.domain.GstRate;
 import com.bakeflow.catalog.domain.HsnCode;
 import com.bakeflow.catalog.domain.InstantPeriod;
@@ -121,6 +122,16 @@ public class CatalogQueryService implements CatalogApi {
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         return found.stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> info(v, productsById.get(v.getProductId()))));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> availableVariantIds(long organizationId, long branchId) {
+        return availability.findAllByOrganizationIdAndBranchId(organizationId, branchId).stream()
+                .filter(a -> a.isAvailablePos() || a.isAvailableOnline())
+                .map(BranchVariantAvailability::getVariantId)
+                .sorted()
+                .toList();
     }
 
     @Override

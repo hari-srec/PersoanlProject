@@ -18,6 +18,8 @@ public interface InventoryBatchRepository extends Repository<InventoryBatch, Lon
 
     Optional<InventoryBatch> findByIdAndOrganizationId(Long id, Long organizationId);
 
+    boolean existsByOrganizationId(Long organizationId);
+
     /**
      * Step (a) of an allocation (ADR-064): IDs of the batches that look sellable, <b>without locking</b>, ascending.
      * The caller then locks them by primary key in this order and re-validates each one. A batch received after this

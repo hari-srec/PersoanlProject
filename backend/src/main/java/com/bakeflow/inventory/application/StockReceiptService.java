@@ -155,6 +155,51 @@ public class StockReceiptService {
         return InventoryViews.batch(batch, variant, now, now.plus(Duration.ofMinutes(cutoff)));
     }
 
+    /**
+     * <b>Dev seeder only</b> (dev profile): a batch with any dates, including already expired ones that a receipt
+     * refuses, so FEFO and expiry are visible in the browser. Still writes its {@code RECEIPT_IN} ledger row (the
+     * ledger reconciles) and runs as the current actor ({@code SYSTEM} at start-up). Returns the batch number.
+     */
+    public String seedBatch(
+            long organizationId,
+            long branchId,
+            long variantId,
+            int quantity,
+            Instant manufacturedAt,
+            Instant expiresAt) {
+        return retry.inTransaction("inventory.seed", () -> {
+            BranchRef branch = scope.activeBranchOf(organizationId, branchId);
+            Instant now = clock.instant();
+            LocalDate businessDate = BusinessTime.businessDate(now);
+            String batchNumber = BatchNumber.format(
+                    branch.code(), businessDate, sequence.next(organizationId, branchId, businessDate));
+            InventoryBatch batch = batches.saveAndFlush(InventoryBatch.create(
+                    organizationId,
+                    branchId,
+                    variantId,
+                    batchNumber,
+                    BatchSource.RECEIPT,
+                    "DEV-SEED",
+                    manufacturedAt.truncatedTo(ChronoUnit.MICROS),
+                    expiresAt.truncatedTo(ChronoUnit.MICROS),
+                    quantity));
+            movements.save(StockMovement.of(
+                    batch,
+                    MovementKind.RECEIPT_IN,
+                    quantity,
+                    new StockReference(REFERENCE_TYPE, batchNumber),
+                    actors.currentActor(),
+                    CorrelationId.current(),
+                    now));
+            return batchNumber;
+        });
+    }
+
+    /** Whether the organization has any batch (keeps the dev seeder idempotent). */
+    public boolean hasStock(long organizationId) {
+        return batches.existsByOrganizationId(organizationId);
+    }
+
     private static Map<String, @Nullable Object> snapshot(InventoryBatch batch, VariantInfo variant) {
         Map<String, @Nullable Object> snapshot = new LinkedHashMap<>();
         snapshot.put("batchNumber", batch.getBatchNumber());

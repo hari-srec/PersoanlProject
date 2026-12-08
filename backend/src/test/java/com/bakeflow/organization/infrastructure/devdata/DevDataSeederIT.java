@@ -89,6 +89,33 @@ class DevDataSeederIT {
                         Integer.class,
                         DevDataSeeder.ORGANIZATION))
                 .isGreaterThan(15);
+        // inventory seeder (3.4) ran after the catalog seeder: fresh, expiring and expired batches at every branch
+        for (String code : List.of("ANN", "TNG", "VEL")) {
+            String branch = "(SELECT b.id FROM branch b JOIN organization o ON o.id = b.organization_id"
+                    + " WHERE o.display_name = '" + DevDataSeeder.ORGANIZATION + "' AND b.code = '" + code + "')";
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM inventory_batch WHERE branch_id = " + branch
+                                    + " AND expires_at > UTC_TIMESTAMP(6) + INTERVAL 1 DAY",
+                            Integer.class))
+                    .as(code + " fresh")
+                    .isPositive();
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM inventory_batch WHERE branch_id = " + branch
+                                    + " AND expires_at BETWEEN UTC_TIMESTAMP(6) AND UTC_TIMESTAMP(6) + INTERVAL 5 HOUR",
+                            Integer.class))
+                    .as(code + " expiring within hours")
+                    .isPositive();
+            assertThat(jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM inventory_batch WHERE branch_id = " + branch
+                                    + " AND expires_at < UTC_TIMESTAMP(6)",
+                            Integer.class))
+                    .as(code + " expired")
+                    .isPositive();
+        }
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM stock_movement WHERE movement_type = 'SALE_OUT'", Integer.class))
+                .isPositive();
+        com.bakeflow.inventory.LedgerReconciliation.assertBalanced(jdbc);
         Integer created = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'STAFF_CREATED' AND created_by = 'SYSTEM'",
                 Integer.class);
