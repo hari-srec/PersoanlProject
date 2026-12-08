@@ -19,6 +19,7 @@ export const ADMIN_PERMISSIONS: string[] = [
   PERMISSIONS.settingsView,
   PERMISSIONS.branchManage,
   PERMISSIONS.staffView,
+  'CATALOG_MANAGE',
 ];
 
 export function hasAny(

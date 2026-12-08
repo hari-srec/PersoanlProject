@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import { NavLink, Route, Routes } from 'react-router';
 import { useAuthState } from '../auth';
+import { CategoriesPage } from '../catalog/pages/CategoriesPage';
+import { ProductDetailPage } from '../catalog/pages/ProductDetailPage';
+import { ProductsPage } from '../catalog/pages/ProductsPage';
+import { TaxPage } from '../catalog/pages/TaxPage';
+import { CATALOG } from '../catalog/permissions';
 import { BranchFormPage } from './pages/BranchFormPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { OrganizationPage } from './pages/OrganizationPage';
@@ -22,6 +27,9 @@ const MENU: { to: string; label: string; permission: string }[] = [
   { to: 'settings', label: 'Settings', permission: PERMISSIONS.settingsView },
   { to: 'branches', label: 'Branches', permission: PERMISSIONS.branchManage },
   { to: 'staff', label: 'Staff', permission: PERMISSIONS.staffView },
+  { to: 'catalog/products', label: 'Products', permission: CATALOG.manage },
+  { to: 'catalog/categories', label: 'Categories', permission: CATALOG.manage },
+  { to: 'catalog/tax', label: 'Tax', permission: CATALOG.taxManage },
 ];
 
 function Guard({ permission, children }: { permission: string; children: ReactNode }) {
@@ -147,6 +155,38 @@ export function AdminArea() {
             element={
               <Guard permission={PERMISSIONS.organizationManage}>
                 <PlatformOrganizationFormPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="catalog/products"
+            element={
+              <Guard permission={CATALOG.view}>
+                <ProductsPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="catalog/products/:productId"
+            element={
+              <Guard permission={CATALOG.view}>
+                <ProductDetailPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="catalog/categories"
+            element={
+              <Guard permission={CATALOG.manage}>
+                <CategoriesPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="catalog/tax"
+            element={
+              <Guard permission={CATALOG.view}>
+                <TaxPage />
               </Guard>
             }
           />

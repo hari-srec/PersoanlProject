@@ -20,6 +20,13 @@ export function HomePage() {
           You are not assigned to an active branch. Ask your manager to assign you.
         </p>
       )}
+      {session?.user.permissions.includes('CATALOG_AVAILABILITY_VIEW') && branch && (
+        <div>
+          <Link to="/branch/catalog" className="text-crust-600 font-medium hover:underline">
+            Branch catalog
+          </Link>
+        </div>
+      )}
       {hasAny(session?.user.permissions, ADMIN_PERMISSIONS) && (
         <Link to="/admin" className="text-crust-600 font-medium hover:underline">
           Administration
