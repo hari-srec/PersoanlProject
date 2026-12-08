@@ -28,7 +28,7 @@
         <!-- ShedLock 7.11.0 (Maven Central 09-Nov-2026, ADR-025); 7.12.0 (24-Nov-2026) was exactly 14 days old in 3.6 -->
         <shedlock.version>7.11.0</shedlock.version>
         <!-- Must match the ArchUnit core that Spring Modulith pulls in (spring-modulith-core 2.1.3 -> archunit 1.4.2). -->
-        <archunit.version>1.4.2</archunit.version>
+        <archunit.version>1.5.1</archunit.version>
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
