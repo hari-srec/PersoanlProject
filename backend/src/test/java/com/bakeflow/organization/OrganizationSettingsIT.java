@@ -73,6 +73,7 @@ class OrganizationSettingsIT {
         body.put("adjustmentApprovalValueThreshold", "500.00");
         body.put("checkoutReservationMinutes", 15);
         body.put("onlineSaleCutoffMinutes", 120);
+        body.put("nearExpiryHours", 4);
         body.put("noShowRefundPolicy", policy);
         body.put("noShowRefundPercent", percent);
         body.put("version", version);

@@ -153,6 +153,7 @@ export function settings(overrides: Partial<OrganizationSettings> = {}): Organiz
     adjustmentApprovalValueThreshold: '500.00',
     checkoutReservationMinutes: 15,
     onlineSaleCutoffMinutes: 120,
+    nearExpiryHours: 4,
     noShowRefundPolicy: 'FULL_REFUND',
     noShowRefundPercent: null,
     version: 0,

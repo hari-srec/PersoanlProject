@@ -29,7 +29,7 @@ class OrganizationSettingTest {
     @ParameterizedTest(name = "qty {0}, value {1}, reservation {2}, cutoff {3}")
     @CsvSource({"0, 0, 5, 0", "10000, 1000000, 60, 1440", "5, 500.005, 15, 120"})
     void acceptsRangeBoundaries(int qty, String value, int reservation, int cutoff) {
-        setting.update(qty, new BigDecimal(value), reservation, cutoff, NoShowRefundPolicy.NO_REFUND, null);
+        setting.update(qty, new BigDecimal(value), reservation, cutoff, 4, NoShowRefundPolicy.NO_REFUND, null);
 
         assertThat(setting.getAdjustmentApprovalQtyThreshold()).isEqualTo(qty);
         assertThat(setting.getAdjustmentApprovalValueThreshold().scale()).isEqualTo(2);
@@ -53,21 +53,33 @@ class OrganizationSettingTest {
             int qty, String value, int reservation, int cutoff, String field) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> setting.update(
-                        qty, new BigDecimal(value), reservation, cutoff, NoShowRefundPolicy.FULL_REFUND, null))
+                        qty, new BigDecimal(value), reservation, cutoff, 4, NoShowRefundPolicy.FULL_REFUND, null))
                 .withMessageStartingWith(field);
         defaults();
     }
 
+    @ParameterizedTest(name = "near-expiry hours {0}")
+    @CsvSource({"0", "73"})
+    void nearExpiryHoursMustBeOneToSeventyTwo(int hours) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        setting.update(5, new BigDecimal("500"), 15, 120, hours, NoShowRefundPolicy.FULL_REFUND, null))
+                .withMessageStartingWith("nearExpiryHours");
+        setting.update(5, new BigDecimal("500"), 15, 120, 72, NoShowRefundPolicy.FULL_REFUND, null);
+        assertThat(setting.getNearExpiryHours()).isEqualTo(72);
+    }
+
     @Test
     void partialRefundRequiresAPercentBetweenZeroAndHundredExclusive() {
-        setting.update(5, new BigDecimal("500"), 15, 120, NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("50"));
+        setting.update(5, new BigDecimal("500"), 15, 120, 4, NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("50"));
         assertThat(setting.getNoShowRefundPercent()).isEqualByComparingTo("50.00");
 
         assertPercentRejected(NoShowRefundPolicy.PARTIAL_REFUND, null, "required");
         assertPercentRejected(NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("0"), "greater than 0");
         assertPercentRejected(NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("100"), "less than 100");
         assertPercentRejected(NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("0.001"), "greater than 0");
-        setting.update(5, new BigDecimal("500"), 15, 120, NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("99.99"));
+        setting.update(
+                5, new BigDecimal("500"), 15, 120, 4, NoShowRefundPolicy.PARTIAL_REFUND, new BigDecimal("99.99"));
         assertThat(setting.getNoShowRefundPercent()).isEqualByComparingTo("99.99");
     }
 
@@ -79,7 +91,7 @@ class OrganizationSettingTest {
 
     private void assertPercentRejected(NoShowRefundPolicy policy, @Nullable BigDecimal percent, String message) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> setting.update(5, new BigDecimal("500"), 15, 120, policy, percent))
+                .isThrownBy(() -> setting.update(5, new BigDecimal("500"), 15, 120, 4, policy, percent))
                 .withMessageContaining(message);
     }
 }

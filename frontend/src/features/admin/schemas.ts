@@ -61,6 +61,7 @@ export const settingsSchema = z
       .regex(/^\d{1,7}(\.\d{1,2})?$/, 'Amount in ₹, up to two decimals'),
     checkoutReservationMinutes: z.coerce.number().int().min(5).max(60),
     onlineSaleCutoffMinutes: z.coerce.number().int().min(0).max(1440),
+    nearExpiryHours: z.coerce.number().int().min(1).max(72),
     noShowRefundPolicy: z.enum(['FULL_REFUND', 'PARTIAL_REFUND', 'NO_REFUND']),
     noShowRefundPercent: z.string(),
   })

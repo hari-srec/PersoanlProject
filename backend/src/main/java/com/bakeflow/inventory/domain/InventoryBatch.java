@@ -177,6 +177,34 @@ public class InventoryBatch extends BaseEntity implements OrganizationOwned {
         }
     }
 
+    /** Expiry job (ADR-067): {@code ACTIVE} and past its expiry → {@code EXPIRED}. Returns whether it changed. */
+    public boolean markExpiredIfDue(Instant now) {
+        if (status == BatchStatus.ACTIVE && isExpiredAt(now)) {
+            status = BatchStatus.EXPIRED;
+            return true;
+        }
+        return false;
+    }
+
+    /** FR-BR-34: a batch with stock is put on hold; never allocated while blocked. */
+    public void block() {
+        if (available + reserved == 0) {
+            throw new IllegalStateException("batch " + batchNumber + " has no stock to block");
+        }
+        if (status == BatchStatus.BLOCKED) {
+            throw new IllegalStateException("batch " + batchNumber + " is already blocked");
+        }
+        status = BatchStatus.BLOCKED;
+    }
+
+    /** Back to {@code ACTIVE} (or {@code DEPLETED} if empty); the expiry job may mark it expired afterwards. */
+    public void unblock() {
+        if (status != BatchStatus.BLOCKED) {
+            throw new IllegalStateException("batch " + batchNumber + " is not blocked");
+        }
+        status = available == 0 && reserved == 0 ? BatchStatus.DEPLETED : BatchStatus.ACTIVE;
+    }
+
     /** Expired at {@code now}: {@code expires_at <= now} (ADR-013), whatever the stored status says. */
     public boolean isExpiredAt(Instant now) {
         return !expiresAt.isAfter(now);

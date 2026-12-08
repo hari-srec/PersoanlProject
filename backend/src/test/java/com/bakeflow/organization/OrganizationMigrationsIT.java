@@ -116,6 +116,9 @@ class OrganizationMigrationsIT {
                 () -> insertSetting(organizationId, "online_sale_cutoff_minutes", "1441"),
                 "ck_organization_setting_online_cutoff");
         assertCheckViolated(
+                () -> insertSetting(organizationId, "near_expiry_hours", "0"),
+                "ck_organization_setting_near_expiry_hours");
+        assertCheckViolated(
                 () -> insertSetting(organizationId, "no_show_refund_policy", "'full_refund'"),
                 "ck_organization_setting_no_show_policy");
         assertCheckViolated(

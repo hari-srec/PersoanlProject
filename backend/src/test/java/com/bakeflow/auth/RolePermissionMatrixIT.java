@@ -60,7 +60,11 @@ class RolePermissionMatrixIT {
                     "CATALOG_AVAILABILITY_VIEW",
                     "CATALOG_AVAILABILITY_MANAGE",
                     "INVENTORY_BATCH_VIEW",
-                    "INVENTORY_STOCK_RECEIVE"),
+                    "INVENTORY_STOCK_RECEIVE",
+                    "INVENTORY_ADJUSTMENT_RECORD",
+                    "INVENTORY_ADJUSTMENT_APPROVE",
+                    "INVENTORY_EXPIRY_WRITE_OFF",
+                    "INVENTORY_BATCH_BLOCK"),
             "BRANCH_MANAGER",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
@@ -75,7 +79,11 @@ class RolePermissionMatrixIT {
                     "CATALOG_AVAILABILITY_VIEW",
                     "CATALOG_AVAILABILITY_MANAGE",
                     "INVENTORY_BATCH_VIEW",
-                    "INVENTORY_STOCK_RECEIVE"),
+                    "INVENTORY_STOCK_RECEIVE",
+                    "INVENTORY_ADJUSTMENT_RECORD",
+                    "INVENTORY_ADJUSTMENT_APPROVE",
+                    "INVENTORY_EXPIRY_WRITE_OFF",
+                    "INVENTORY_BATCH_BLOCK"),
             "BRANCH_STAFF",
             Set.of(
                     "AUTH_PROFILE_VIEW_OWN",
@@ -85,7 +93,9 @@ class RolePermissionMatrixIT {
                     "CATALOG_VIEW",
                     "CATALOG_AVAILABILITY_VIEW",
                     "INVENTORY_BATCH_VIEW",
-                    "INVENTORY_STOCK_RECEIVE"));
+                    "INVENTORY_STOCK_RECEIVE",
+                    "INVENTORY_ADJUSTMENT_RECORD",
+                    "INVENTORY_EXPIRY_WRITE_OFF"));
 
     private static JavaClasses mainClasses;
 

@@ -23,6 +23,7 @@ public record OrganizationSettingsUpdateRequest(
 
         @NotNull @Min(5) @Max(60) Integer checkoutReservationMinutes,
         @NotNull @Min(0) @Max(1440) Integer onlineSaleCutoffMinutes,
+        @NotNull @Min(1) @Max(72) Integer nearExpiryHours,
         @NotNull NoShowRefundPolicy noShowRefundPolicy,
 
         @DecimalMin(value = "0", inclusive = false)

@@ -25,6 +25,7 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
     public static final BigDecimal DEFAULT_ADJUSTMENT_VALUE_THRESHOLD = Money.of("500.00");
     public static final int DEFAULT_CHECKOUT_RESERVATION_MINUTES = 15;
     public static final int DEFAULT_ONLINE_SALE_CUTOFF_MINUTES = 120;
+    public static final int DEFAULT_NEAR_EXPIRY_HOURS = 4;
 
     private static final BigDecimal MAX_VALUE_THRESHOLD = Money.of("1000000");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
@@ -43,6 +44,9 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
 
     @Column(name = "online_sale_cutoff_minutes", nullable = false)
     private int onlineSaleCutoffMinutes;
+
+    @Column(name = "near_expiry_hours", nullable = false)
+    private int nearExpiryHours;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "no_show_refund_policy", nullable = false, length = 30)
@@ -64,6 +68,7 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
         this.adjustmentApprovalValueThreshold = DEFAULT_ADJUSTMENT_VALUE_THRESHOLD;
         this.checkoutReservationMinutes = DEFAULT_CHECKOUT_RESERVATION_MINUTES;
         this.onlineSaleCutoffMinutes = DEFAULT_ONLINE_SALE_CUTOFF_MINUTES;
+        this.nearExpiryHours = DEFAULT_NEAR_EXPIRY_HOURS;
         this.noShowRefundPolicy = NoShowRefundPolicy.FULL_REFUND;
         this.noShowRefundPercent = null;
     }
@@ -79,6 +84,7 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
             BigDecimal adjustmentApprovalValueThreshold,
             int checkoutReservationMinutes,
             int onlineSaleCutoffMinutes,
+            int nearExpiryHours,
             NoShowRefundPolicy noShowRefundPolicy,
             @Nullable BigDecimal noShowRefundPercent) {
         requireBetween(adjustmentApprovalQtyThreshold, 0, 10_000, "adjustmentApprovalQtyThreshold");
@@ -88,6 +94,7 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
         }
         requireBetween(checkoutReservationMinutes, 5, 60, "checkoutReservationMinutes");
         requireBetween(onlineSaleCutoffMinutes, 0, 1440, "onlineSaleCutoffMinutes");
+        requireBetween(nearExpiryHours, 1, 72, "nearExpiryHours");
         Objects.requireNonNull(noShowRefundPolicy, "noShowRefundPolicy");
         BigDecimal percent = validatePercent(noShowRefundPolicy, noShowRefundPercent);
 
@@ -95,6 +102,7 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
         this.adjustmentApprovalValueThreshold = value;
         this.checkoutReservationMinutes = checkoutReservationMinutes;
         this.onlineSaleCutoffMinutes = onlineSaleCutoffMinutes;
+        this.nearExpiryHours = nearExpiryHours;
         this.noShowRefundPolicy = noShowRefundPolicy;
         this.noShowRefundPercent = percent;
     }
@@ -141,6 +149,10 @@ public class OrganizationSetting extends BaseEntity implements OrganizationOwned
 
     public int getOnlineSaleCutoffMinutes() {
         return onlineSaleCutoffMinutes;
+    }
+
+    public int getNearExpiryHours() {
+        return nearExpiryHours;
     }
 
     public NoShowRefundPolicy getNoShowRefundPolicy() {

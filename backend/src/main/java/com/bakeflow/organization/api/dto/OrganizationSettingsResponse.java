@@ -11,6 +11,7 @@ public record OrganizationSettingsResponse(
         BigDecimal adjustmentApprovalValueThreshold,
         int checkoutReservationMinutes,
         int onlineSaleCutoffMinutes,
+        int nearExpiryHours,
         NoShowRefundPolicy noShowRefundPolicy,
         @Nullable BigDecimal noShowRefundPercent,
         long version,

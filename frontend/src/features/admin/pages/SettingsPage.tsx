@@ -17,6 +17,7 @@ function toForm(settings: OrganizationSettings): SettingsFormInput {
     adjustmentApprovalValueThreshold: settings.adjustmentApprovalValueThreshold,
     checkoutReservationMinutes: settings.checkoutReservationMinutes,
     onlineSaleCutoffMinutes: settings.onlineSaleCutoffMinutes,
+    nearExpiryHours: settings.nearExpiryHours,
     noShowRefundPolicy: settings.noShowRefundPolicy,
     noShowRefundPercent: settings.noShowRefundPercent ?? '',
   };
@@ -104,6 +105,13 @@ export function SettingsPage() {
           readOnly={!canEdit}
           error={errors.onlineSaleCutoffMinutes?.message}
           {...register('onlineSaleCutoffMinutes')}
+        />
+        <Field
+          label="Near-expiry alert window (hours)"
+          type="number"
+          readOnly={!canEdit}
+          error={errors.nearExpiryHours?.message}
+          {...register('nearExpiryHours')}
         />
         <div>
           <label htmlFor="noShowRefundPolicy" className="text-cocoa-900 block text-sm font-medium">

@@ -14,7 +14,17 @@ public enum InventoryErrorCode implements ErrorCode {
     RESERVATION_NOT_ACTIVE(HttpStatus.CONFLICT, "Reservation not active"),
     RESERVATION_EXPIRED(HttpStatus.CONFLICT, "Reservation expired"),
     BATCH_EXPIRED(HttpStatus.CONFLICT, "Batch expired"),
-    BRANCH_INACTIVE(HttpStatus.CONFLICT, "Branch inactive");
+    BRANCH_INACTIVE(HttpStatus.CONFLICT, "Branch inactive"),
+    ADJUSTMENT_EXCEEDS_STOCK(HttpStatus.CONFLICT, "Adjustment exceeds available stock"),
+    ADJUSTMENT_NOT_PENDING(HttpStatus.CONFLICT, "Adjustment not pending"),
+    ADJUSTMENT_EXPIRED(HttpStatus.CONFLICT, "Adjustment expired"),
+    SELF_APPROVAL(HttpStatus.FORBIDDEN, "Own adjustment"),
+    NOT_CREATOR(HttpStatus.FORBIDDEN, "Not the creator"),
+    BATCH_NOT_EXPIRED(HttpStatus.CONFLICT, "Batch not expired"),
+    NOTHING_TO_WRITE_OFF(HttpStatus.CONFLICT, "Nothing to write off"),
+    BATCH_BLOCKED(HttpStatus.CONFLICT, "Batch blocked"),
+    BATCH_EMPTY(HttpStatus.CONFLICT, "Batch empty"),
+    BATCH_NOT_BLOCKED(HttpStatus.CONFLICT, "Batch not blocked");
 
     private final HttpStatus status;
     private final String title;

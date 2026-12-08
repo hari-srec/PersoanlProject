@@ -70,6 +70,7 @@ Staff of an organization, including its first ORG_ADMIN, are created through the
   "adjustmentApprovalValueThreshold": "500.00",
   "checkoutReservationMinutes": 15,
   "onlineSaleCutoffMinutes": 120,
+  "nearExpiryHours": 4,
   "noShowRefundPolicy": "FULL_REFUND",
   "noShowRefundPercent": null,
   "version": 0,
@@ -166,6 +167,7 @@ ORG_ADMIN only (`ORGANIZATION_SETTINGS_MANAGE`).
   "adjustmentApprovalValueThreshold": "500.00",
   "checkoutReservationMinutes": 15,
   "onlineSaleCutoffMinutes": 120,
+  "nearExpiryHours": 4,
   "noShowRefundPolicy": "PARTIAL_REFUND",
   "noShowRefundPercent": "50.00",
   "version": 0
@@ -178,6 +180,7 @@ ORG_ADMIN only (`ORGANIZATION_SETTINGS_MANAGE`).
 | `adjustmentApprovalValueThreshold` | Decimal string, 0.00 – 1,000,000.00, two decimals |
 | `checkoutReservationMinutes` | Integer 5 – 60 |
 | `onlineSaleCutoffMinutes` | Integer 0 – 1,440 |
+| `nearExpiryHours` | Integer 1 – 72 (3.6: inventory near-expiry alert window, default 4, OQ-63) |
 | `noShowRefundPolicy` | `FULL_REFUND`, `PARTIAL_REFUND` or `NO_REFUND` |
 | `noShowRefundPercent` | Required only for `PARTIAL_REFUND`, decimal string between 0 and 100 exclusive; must be `null` otherwise |
 | `version` | Required |

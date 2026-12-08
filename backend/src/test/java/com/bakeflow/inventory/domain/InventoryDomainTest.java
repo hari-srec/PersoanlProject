@@ -109,6 +109,70 @@ class InventoryDomainTest {
     }
 
     @Test
+    void expiryJobMarksOnlyActiveExpiredBatches() {
+        InventoryBatch batch = batch(3);
+        assertThat(batch.markExpiredIfDue(EXP.minusSeconds(1))).isFalse();
+        assertThat(batch.markExpiredIfDue(EXP)).isTrue();
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.EXPIRED);
+        assertThat(batch.markExpiredIfDue(EXP.plusSeconds(60))).as("idempotent").isFalse();
+        InventoryBatch blocked = batch(3);
+        blocked.block();
+        assertThat(blocked.markExpiredIfDue(EXP))
+                .as("blocked batches are left alone")
+                .isFalse();
+    }
+
+    @Test
+    void blockingNeedsStockAndUnblockingRestoresActiveOrDepleted() {
+        InventoryBatch batch = batch(2);
+        batch.block();
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.BLOCKED);
+        assertThatThrownBy(batch::block).isInstanceOf(IllegalStateException.class);
+        batch.unblock();
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.ACTIVE);
+        assertThatThrownBy(batch::unblock).isInstanceOf(IllegalStateException.class);
+        batch.apply(MovementKind.SALE_OUT, 2);
+        assertThatThrownBy(batch::block).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void adjustmentRequestsTieReasonsToDirectionsAndComputeTheValue() {
+        assertThatThrownBy(() -> new StockAdjustment.Request(
+                        AdjustmentDirection.DECREASE, 1, AdjustmentReason.FOUND_STOCK, "found"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StockAdjustment.Request(
+                        AdjustmentDirection.INCREASE, 1, AdjustmentReason.QUALITY_HOLD, "hold"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() ->
+                        new StockAdjustment.Request(AdjustmentDirection.INCREASE, 0, AdjustmentReason.OTHER, "zero"))
+                .isInstanceOf(IllegalArgumentException.class);
+        InventoryBatch batch = savedBatch();
+        StockAdjustment pending = StockAdjustment.request(
+                batch,
+                new StockAdjustment.Request(AdjustmentDirection.DECREASE, 3, AdjustmentReason.COUNT_CORRECTION, " x "),
+                ApprovalReason.VALUE,
+                new java.math.BigDecimal("180.50"),
+                EXP);
+        assertThat(pending.getValueAtCost()).isEqualByComparingTo("541.50");
+        assertThat(pending.getComment()).isEqualTo("x");
+        assertThat(pending.isRequiresApproval()).isTrue();
+        assertThat(pending.getStatus()).isEqualTo(AdjustmentStatus.PENDING);
+        assertThat(pending.isPendingPast(EXP)).isTrue();
+        pending.markApplied(MFG, "STAFF:2", "ok");
+        assertThat(pending.getStatus()).isEqualTo(AdjustmentStatus.APPLIED);
+        assertThat(pending.getDecidedBy()).isEqualTo("STAFF:2");
+        assertThatThrownBy(() -> pending.reject("STAFF:2", "no", MFG)).isInstanceOf(IllegalStateException.class);
+        assertThat(AdjustmentDirection.INCREASE.movement()).isEqualTo(MovementKind.ADJUSTMENT_IN);
+        assertThat(AdjustmentDirection.DECREASE.movement()).isEqualTo(MovementKind.ADJUSTMENT_OUT);
+    }
+
+    private static InventoryBatch savedBatch() {
+        InventoryBatch batch = batch(10);
+        org.springframework.test.util.ReflectionTestUtils.setField(batch, "id", 7L);
+        return batch;
+    }
+
+    @Test
     void batchNumbersFollowTheOwnerFormat() {
         assertThat(BatchNumber.format("TNG", LocalDate.of(2026, 12, 8), 3)).isEqualTo("TNG-261208-0003");
         assertThat(BatchNumber.format("ANN", LocalDate.of(2027, 1, 31), 9999)).isEqualTo("ANN-270131-9999");

@@ -191,6 +191,7 @@ public final class ArchitectureRules {
             "audit_log", "AuditLogEntry",
             "stock_movement", "StockMovement",
             "stock_allocation_item", "StockAllocationItem",
+            "expiry_write_off", "ExpiryWriteOff",
             "role", "Role",
             "permission", "Permission");
 

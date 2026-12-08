@@ -231,6 +231,77 @@ class InventoryMigrationsIT {
     }
 
     @Test
+    void adjustmentAndWriteOffChecks() {
+        insertBatch("TNG-261208-0001", "5, 5, 0, 0, 0, 0, 0", "'ACTIVE'");
+        long batch = batchId("TNG-261208-0001");
+        assertThat(insertAdjustment(
+                        batch, "'INCREASE'", "'FOUND_STOCK'", "'APPLIED'", "FALSE", "NULL", "NULL", "UTC_TIMESTAMP(6)"))
+                .isEqualTo(1);
+        assertThat(insertAdjustment(
+                        batch,
+                        "'DECREASE'",
+                        "'COUNT_CORRECTION'",
+                        "'PENDING'",
+                        "TRUE",
+                        "'NO_COST'",
+                        "UTC_TIMESTAMP(6) + INTERVAL 48 HOUR",
+                        "NULL"))
+                .isEqualTo(1);
+        assertCheckViolated(
+                () -> insertAdjustment(
+                        batch, "'DECREASE'", "'FOUND_STOCK'", "'APPLIED'", "FALSE", "NULL", "NULL", "UTC_TIMESTAMP(6)"),
+                "ck_stock_adjustment_reason_direction");
+        assertCheckViolated(
+                () -> insertAdjustment(
+                        batch,
+                        "'INCREASE'",
+                        "'QUALITY_HOLD'",
+                        "'APPLIED'",
+                        "FALSE",
+                        "NULL",
+                        "NULL",
+                        "UTC_TIMESTAMP(6)"),
+                "ck_stock_adjustment_reason_direction");
+        assertCheckViolated(
+                () -> insertAdjustment(
+                        batch, "'increase'", "'OTHER'", "'APPLIED'", "FALSE", "NULL", "NULL", "UTC_TIMESTAMP(6)"),
+                "ck_stock_adjustment_direction");
+        assertCheckViolated(
+                () -> insertAdjustment(
+                        batch, "'INCREASE'", "'OTHER'", "'PENDING'", "TRUE", "'QUANTITY'", "NULL", "NULL"),
+                "ck_stock_adjustment_pending");
+        assertCheckViolated(
+                () -> insertAdjustment(batch, "'INCREASE'", "'OTHER'", "'APPLIED'", "FALSE", "NULL", "NULL", "NULL"),
+                "ck_stock_adjustment_applied");
+        assertCheckViolated(
+                () -> insertAdjustment(
+                        batch, "'INCREASE'", "'OTHER'", "'APPLIED'", "FALSE", "'VALUE'", "NULL", "UTC_TIMESTAMP(6)"),
+                "ck_stock_adjustment_approval_reason");
+        assertCheckViolated(
+                () -> jdbc.update("INSERT INTO expiry_write_off (organization_id, branch_id, batch_id,"
+                        + " variant_id, quantity, created_at, created_by) VALUES (" + orgId + ", " + branchId + ", "
+                        + batch + ", " + variantId + ", 0, UTC_TIMESTAMP(6), 'SYSTEM')"),
+                "ck_expiry_write_off_quantity");
+    }
+
+    @SuppressWarnings("java:S107")
+    private int insertAdjustment(
+            long batch,
+            String direction,
+            String reason,
+            String status,
+            String requiresApproval,
+            String approvalReason,
+            String expiresAt,
+            String appliedAt) {
+        return jdbc.update("INSERT INTO stock_adjustment (organization_id, branch_id, batch_id, variant_id, direction,"
+                + " quantity, reason, comment, status, requires_approval, approval_reason, expires_at, applied_at" + STD
+                + ") VALUES (" + orgId + ", " + branchId + ", " + batch + ", " + variantId + ", " + direction
+                + ", 1, " + reason + ", 'shelf count', " + status + ", " + requiresApproval + ", " + approvalReason
+                + ", " + expiresAt + ", " + appliedAt + NOW + ")");
+    }
+
+    @Test
     void batchNumberSequenceCountsPerBranchAndDayAndStopsAt9999() {
         LocalDate day = LocalDate.of(2026, 12, 8);
         long secondBranch = TestOrganizations.createBranch(branches, orgId, "ANN", "Anna Nagar")
@@ -366,6 +437,8 @@ class InventoryMigrationsIT {
     @AfterEach
     void removeRawRows() {
         for (long organization : new long[] {orgId, otherOrgId}) {
+            jdbc.update("DELETE FROM stock_adjustment WHERE organization_id = ?", organization);
+            jdbc.update("DELETE FROM expiry_write_off WHERE organization_id = ?", organization);
             jdbc.update("DELETE FROM stock_allocation_item WHERE organization_id = ?", organization);
             jdbc.update("DELETE FROM stock_allocation WHERE organization_id = ?", organization);
             jdbc.update("DELETE FROM stock_movement WHERE organization_id = ?", organization);

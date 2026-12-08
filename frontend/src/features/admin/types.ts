@@ -40,6 +40,7 @@ export interface OrganizationSettings {
   adjustmentApprovalValueThreshold: string;
   checkoutReservationMinutes: number;
   onlineSaleCutoffMinutes: number;
+  nearExpiryHours: number;
   noShowRefundPolicy: NoShowRefundPolicy;
   noShowRefundPercent: string | null;
   version: number;

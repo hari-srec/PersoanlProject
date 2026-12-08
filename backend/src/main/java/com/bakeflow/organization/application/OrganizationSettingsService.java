@@ -74,6 +74,7 @@ public class OrganizationSettingsService implements OrganizationSettingsApi {
                 request.adjustmentApprovalValueThreshold(),
                 request.checkoutReservationMinutes(),
                 request.onlineSaleCutoffMinutes(),
+                request.nearExpiryHours(),
                 request.noShowRefundPolicy(),
                 request.noShowRefundPercent());
         OrganizationSetting saved = settings.saveAndFlush(setting);
@@ -111,6 +112,7 @@ public class OrganizationSettingsService implements OrganizationSettingsApi {
                 setting.getAdjustmentApprovalValueThreshold().toPlainString());
         snapshot.put("checkoutReservationMinutes", setting.getCheckoutReservationMinutes());
         snapshot.put("onlineSaleCutoffMinutes", setting.getOnlineSaleCutoffMinutes());
+        snapshot.put("nearExpiryHours", setting.getNearExpiryHours());
         snapshot.put("noShowRefundPolicy", setting.getNoShowRefundPolicy().name());
         BigDecimal percent = setting.getNoShowRefundPercent();
         snapshot.put("noShowRefundPercent", percent == null ? null : percent.toPlainString());

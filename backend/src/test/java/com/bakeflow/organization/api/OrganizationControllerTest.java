@@ -72,6 +72,7 @@ class OrganizationControllerTest {
             new BigDecimal("500.00"),
             15,
             120,
+            4,
             NoShowRefundPolicy.FULL_REFUND,
             null,
             0,
@@ -85,7 +86,7 @@ class OrganizationControllerTest {
 
     static final String SETTINGS_BODY = """
             {"adjustmentApprovalQtyThreshold": 5, "adjustmentApprovalValueThreshold": "500.00",
-             "checkoutReservationMinutes": 15, "onlineSaleCutoffMinutes": 120,
+             "checkoutReservationMinutes": 15, "onlineSaleCutoffMinutes": 120, "nearExpiryHours": 4,
              "noShowRefundPolicy": "PARTIAL_REFUND", "noShowRefundPercent": "50.00", "version": 0}""";
 
     @Autowired
@@ -245,7 +246,7 @@ class OrganizationControllerTest {
     void settingsRangesAreValidated() throws Exception {
         String invalid = """
                 {"adjustmentApprovalQtyThreshold": 10001, "adjustmentApprovalValueThreshold": "1000000.01",
-                 "checkoutReservationMinutes": 4, "onlineSaleCutoffMinutes": 1441,
+                 "checkoutReservationMinutes": 4, "onlineSaleCutoffMinutes": 1441, "nearExpiryHours": 0,
                  "noShowRefundPolicy": "PARTIAL_REFUND", "noShowRefundPercent": "0", "version": 0}""";
 
         mvc.perform(json(put("/api/v1/organization/settings"), invalid)
@@ -257,6 +258,7 @@ class OrganizationControllerTest {
                                 "adjustmentApprovalValueThreshold",
                                 "checkoutReservationMinutes",
                                 "onlineSaleCutoffMinutes",
+                                "nearExpiryHours",
                                 "noShowRefundPercent")));
         verifyNoInteractions(settings);
     }

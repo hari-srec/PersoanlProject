@@ -80,4 +80,19 @@ public interface InventoryBatchRepository extends Repository<InventoryBatch, Lon
             @Param("until") Instant until);
 
     List<InventoryBatch> findAllByOrganizationIdAndIdIn(Long organizationId, Collection<Long> ids);
+
+    /** Expiry job (ADR-067, all organizations): IDs of ACTIVE batches past their expiry, ascending (no lock). */
+    @Query("select b.id from InventoryBatch b where b.status = com.bakeflow.inventory.domain.BatchStatus.ACTIVE"
+            + " and b.expiresAt <= :now order by b.id")
+    List<Long> findDueForExpiryIds(@Param("now") Instant now, org.springframework.data.domain.Limit limit);
+
+    /** Expiry job: one batch locked by primary key, any organization (system actor). */
+    default Optional<InventoryBatch> lockForExpiryJob(Long id) {
+        return lockByPrimaryKey(id);
+    }
+
+    /** Blocked batches with stock (alerts). */
+    @Query("select b from InventoryBatch b where b.organizationId = :organizationId and b.branchId = :branchId"
+            + " and b.status = com.bakeflow.inventory.domain.BatchStatus.BLOCKED order by b.expiresAt, b.id")
+    List<InventoryBatch> findBlocked(@Param("organizationId") Long organizationId, @Param("branchId") Long branchId);
 }
