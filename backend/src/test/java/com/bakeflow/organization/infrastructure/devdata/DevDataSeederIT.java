@@ -63,6 +63,32 @@ class DevDataSeederIT {
             assertThat(auth.body(login).at("/user/role/code").asString())
                     .isEqualTo(DevDataSeeder.USERS.get(username).getFirst());
         }
+        // catalog seeder (3.3) ran after the organization seeder
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM category c JOIN organization o ON o.id = c.organization_id"
+                                + " WHERE o.display_name = ?",
+                        Integer.class,
+                        DevDataSeeder.ORGANIZATION))
+                .isEqualTo(6);
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM product_variant v JOIN organization o ON o.id = v.organization_id"
+                                + " WHERE o.display_name = ?",
+                        Integer.class,
+                        DevDataSeeder.ORGANIZATION))
+                .isGreaterThanOrEqualTo(20);
+        assertThat(jdbc.queryForList(
+                        "SELECT description FROM hsn_code h JOIN organization o ON o.id = h.organization_id"
+                                + " WHERE o.display_name = ?",
+                        String.class,
+                        DevDataSeeder.ORGANIZATION))
+                .allMatch(d -> d.contains("PLACEHOLDER"));
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM branch_variant_availability a JOIN branch b ON b.id = a.branch_id"
+                                + " WHERE b.code = 'ANN' AND a.available_pos = TRUE AND b.organization_id = (SELECT id FROM organization"
+                                + " WHERE display_name = ?)",
+                        Integer.class,
+                        DevDataSeeder.ORGANIZATION))
+                .isGreaterThan(15);
         Integer created = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'STAFF_CREATED' AND created_by = 'SYSTEM'",
                 Integer.class);

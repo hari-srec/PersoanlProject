@@ -32,10 +32,13 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("dev")
-@Order(Ordered.LOWEST_PRECEDENCE)
+@Order(DevDataSeeder.ORDER)
 class DevDataSeeder implements ApplicationRunner {
 
     static final String ORGANIZATION = "Chennai Delights Bakery";
+
+    /** Before module seeders that build on this data (catalog: {@code LOWEST_PRECEDENCE}). */
+    static final int ORDER = Ordered.LOWEST_PRECEDENCE - 100;
 
     /** username → role and branch codes. */
     static final Map<String, List<String>> USERS = users();

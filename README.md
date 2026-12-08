@@ -70,6 +70,8 @@ The `dev` profile also seeds sample data once (ADR-052): the organization **Chen
 
 Override the password with `BAKEFLOW_DEV_STAFF_PASSWORD`. To re-seed, reset the database (see "Stopping and resetting").
 
+The dev profile also seeds a **sample catalog** (module 3.3): cakes, pastries, breads, cookies, puffs/savouries and beverages with sizes, prices, standard costs and branch availability. **Its HSN codes (`9901`, `9902`) and GST rates (5 %) are placeholders for development only** – not real codes or rates. Product images are stored under `backend/data/files` (ignored by git; override with `BAKEFLOW_STORAGE_LOCAL_ROOT`).
+
 Sign in at <http://localhost:5173/login>. Refreshing the page keeps you signed in (refresh cookie); **Sign out** in the header ends the session in all tabs.
 
 Outside the `dev` profile there are **no defaults**: set `BAKEFLOW_AUTH_JWT_SECRET` (`openssl rand -base64 48`), `BAKEFLOW_AUTH_ALLOWED_ORIGINS`, and for the very first start `BAKEFLOW_BOOTSTRAP_ADMIN_USERNAME` / `BAKEFLOW_BOOTSTRAP_ADMIN_PASSWORD`, or the backend refuses to start (see `.env.example`).
