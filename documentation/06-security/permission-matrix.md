@@ -11,7 +11,7 @@ This is the **reviewed source of truth** for which role holds which permission. 
 3. [Permissions in Effect (3.1)](#3-permissions-in-effect-31)
 4. [Endpoint → Permission Map (3.1)](#4-endpoint--permission-map-31)
 5. [Module 3.2 – Permissions (accepted)](#5-module-32--permissions-implemented)
-6. [Module 3.3 – Catalog Permissions](#6-module-33--catalog-permissions-accepted)
+6. [Module 3.3 – Catalog Permissions](#6-module-33--catalog-permissions-implemented)
 7. [Planned Permission Families (indicative)](#7-planned-permission-families-indicative)
 8. [How a Module Adds Permissions](#8-how-a-module-adds-permissions)
 9. [Rules](#9-rules)
@@ -114,9 +114,9 @@ Always: no action on yourself; the last active ORG_ADMIN cannot be demoted or de
 
 "Who manages whom" for the staff endpoints is enforced by `StaffManagementPolicy` in the service (it depends on the target, so it cannot be an annotation).
 
-## 6. Module 3.3 – Catalog Permissions (accepted)
+## 6. Module 3.3 – Catalog Permissions (implemented)
 
-**Status: Accepted 08-Dec-2026 (owner decision OQ-53).** Seeded by `V…__catalog_seed_permissions.sql`. SUPER_ADMIN has none (no organization; platform support does not need the catalog).
+**Status: Implemented 08-Dec-2026 (owner decision OQ-53).** Seeded by `V202612081050__catalog_seed_permissions.sql`; verified by `RolePermissionMatrixIT`. SUPER_ADMIN has none (no organization; platform support does not need the catalog).
 
 | Permission | Description | SUPER_ADMIN | ORG_ADMIN | BRANCH_MANAGER | BRANCH_STAFF |
 |------------|-------------|:-:|:-:|:-:|:-:|

@@ -1,6 +1,6 @@
 # BakeFlow – Catalog Workflows
 
-> **Module:** 3.3 `catalog` · **Status:** Accepted 08-Dec-2026 (fast mode) · **API:** [catalog-api.md](../04-api-documentation/catalog-api.md) · **Decisions:** ADR-055 – ADR-061
+> **Module:** 3.3 `catalog` · **Status:** Implemented 08-Dec-2026 (3.3) · **API:** [catalog-api.md](../04-api-documentation/catalog-api.md) · **Decisions:** ADR-055 – ADR-061
 
 ## 1. Setting up a new product (ORG_ADMIN Karthik)
 

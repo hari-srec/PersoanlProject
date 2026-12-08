@@ -40,7 +40,7 @@
 | [`branch`](#branch) | organization | Mutable | 3.2 | FR-ADM-02 |
 | [`branch_opening_hours`](#branch_opening_hours) | organization | Mutable | 3.2 | FR-ADM-02, AS-32 |
 | [`staff_branch_assignment`](#staff_branch_assignment) | organization | Relation | 3.2 | FR-ADM-03, FR-BR-38, BR-14 |
-| [`category`](#category) | catalog | Mutable | 3.3 | FR-ADM-05, OQ-08 |
+| [`category`](#category) | catalog | Mutable | `V202612081000` | FR-ADM-05, OQ-08 |
 | [`hsn_code`](#hsn_code) | catalog | Mutable | 3.3 | FR-ADM-06, ADR-006 |
 | [`gst_rate`](#gst_rate) | catalog | Effective-dated | 3.3 | FR-ADM-06, ADR-006, AS-05 |
 | [`product`](#product) | catalog | Mutable | 3.3 | FR-ADM-04 |
@@ -567,7 +567,7 @@ Which branches a staff member works in (the brief's "user_branch_mapping"). One 
 
 ## 6. Module: catalog (3.3)
 
-> **Status:** Accepted 08-Dec-2026 (fast mode); implementation in progress. Decisions: [ADR-055](../02-system-design/design-decisions.md#adr-055--catalog-model-products-variants-hsn-codes-allergens) – [ADR-061](../02-system-design/design-decisions.md#adr-061--schema-ready-for-branch-price-overrides-not-implemented). API: [catalog-api.md](../04-api-documentation/catalog-api.md).
+> **Status:** Implemented 08-Dec-2026 (migrations `V202612081000` – `V202612081050`). Decisions: [ADR-055](../02-system-design/design-decisions.md#adr-055--catalog-model-products-variants-hsn-codes-allergens) – [ADR-061](../02-system-design/design-decisions.md#adr-061--schema-ready-for-branch-price-overrides-not-implemented). API: [catalog-api.md](../04-api-documentation/catalog-api.md).
 
 ### 6.1 ER diagram
 
@@ -772,3 +772,25 @@ Created only in the test database from `src/test/resources/db/testmigration`, wh
 | `202612071050` | `V202612071050__auth_create_staff_session.sql` | auth | Creates `staff_session` |
 | `202612071055` | `V202612071055__auth_create_staff_refresh_token.sql` | auth | Creates `staff_refresh_token` |
 | `202612071100` | `V202612071100__audit_make_code_checks_case_sensitive.sql` | audit | Makes the `audit_log` format checks case-sensitive (fix forward) |
+| `202612071200` | `V202612071200__organization_create_organization.sql` | organization | Creates `organization` |
+| `202612071210` | `V202612071210__organization_create_organization_setting.sql` | organization | Creates `organization_setting` |
+| `202612071220` | `V202612071220__organization_create_branch.sql` | organization | Creates `branch` |
+| `202612071230` | `V202612071230__organization_create_branch_opening_hours.sql` | organization | Creates `branch_opening_hours` |
+| `202612071240` | `V202612071240__auth_alter_staff_user_for_organization.sql` | auth | `staff_user`: FK to `organization`, `(organization_id, id)` key, `temporary_password_expires_at` |
+| `202612071250` | `V202612071250__organization_create_staff_branch_assignment.sql` | organization | Creates `staff_branch_assignment` (composite FKs) |
+| `202612071300` | `V202612071300__organization_seed_permissions.sql` | organization | Seeds the 10 `ORGANIZATION_*` permissions and grants |
+| `202612071400` | `V202612071400__auth_make_enum_checks_case_sensitive.sql` | auth | Makes `ck_role_scope` and `ck_staff_session_revoked_reason` case-sensitive (TD-20) |
+| `202612071410` | `V202612071410__organization_make_no_show_percent_check_case_sensitive.sql` | organization | Makes `ck_organization_setting_no_show_percent` case-sensitive |
+| `202612081000` | `V202612081000__catalog_create_category.sql` | catalog | Creates `category` |
+| `202612081005` | `V202612081005__catalog_create_hsn_code.sql` | catalog | Creates `hsn_code` |
+| `202612081010` | `V202612081010__catalog_create_gst_rate.sql` | catalog | Creates `gst_rate` |
+| `202612081015` | `V202612081015__catalog_create_product.sql` | catalog | Creates `product` |
+| `202612081020` | `V202612081020__catalog_create_product_allergen.sql` | catalog | Creates `product_allergen` |
+| `202612081025` | `V202612081025__catalog_create_product_variant.sql` | catalog | Creates `product_variant` |
+| `202612081030` | `V202612081030__catalog_create_variant_price.sql` | catalog | Creates `variant_price` (branch overrides reserved) |
+| `202612081035` | `V202612081035__catalog_create_variant_cost.sql` | catalog | Creates `variant_cost` |
+| `202612081040` | `V202612081040__catalog_create_branch_variant_availability.sql` | catalog | Creates `branch_variant_availability` |
+| `202612081045` | `V202612081045__catalog_create_product_image.sql` | catalog | Creates `product_image` |
+| `202612081050` | `V202612081050__catalog_seed_permissions.sql` | catalog | Seeds the 8 `CATALOG_*` permissions and grants |
+
+Test-only: `V202612061601__test_create_test_widget.sql`, `V202612071301__test_seed_test_organization.sql` (`src/test/resources/db/testmigration`).

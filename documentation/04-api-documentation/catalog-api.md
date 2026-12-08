@@ -1,6 +1,6 @@
 # BakeFlow – Catalog API (categories, products, variants, tax, prices, costs, availability, images)
 
-> **Module:** 3.3 `catalog` · **Status:** Accepted 08-Dec-2026 (fast mode; implementation in progress) · **Requirements:** FR-ADM-04, 05, 06, 08; FR-BR-01, 02; BR-07 · **Decisions:** ADR-004, ADR-006, ADR-014, ADR-031, ADR-055 – ADR-061 · **Schema:** [data-dictionary §6](../03-database-design/data-dictionary.md#6-module-catalog-33) · **Error format:** [error-response-format.md](error-response-format.md)
+> **Module:** 3.3 `catalog` · **Status:** Implemented 08-Dec-2026 (3.3) · **Requirements:** FR-ADM-04, 05, 06, 08; FR-BR-01, 02; BR-07 · **Decisions:** ADR-004, ADR-006, ADR-014, ADR-031, ADR-055 – ADR-061 · **Schema:** [data-dictionary §6](../03-database-design/data-dictionary.md#6-module-catalog-33) · **Error format:** [error-response-format.md](error-response-format.md)
 
 ## Table of Contents
 
