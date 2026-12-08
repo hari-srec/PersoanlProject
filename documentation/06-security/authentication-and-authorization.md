@@ -101,7 +101,7 @@ There is no database query per request. Accepted consequence: a role change or d
 | Reuse detection | A token with `used_at` set, or belonging to a revoked session, **revokes the session** (`REUSE_DETECTED`) and is audited. The response is the same `401 AUTH_REFRESH_TOKEN_INVALID` as for any invalid token |
 | Revocation | Logout: current session. Password change: all sessions of the user (a new one is created). Lock reached on change-password: all sessions. Deactivation, role change and admin revoke: all sessions, immediately (3.2) |
 | Re-validation on refresh | The account must be active; role and organization are re-read, so the new access token reflects changes |
-| Clean-up | Sessions and tokens are deleted 30 days after expiry by a ShedLock job, from 3.6 (TD-14) |
+| Clean-up | Sessions and tokens are deleted 30 days after they ended (expiry or revocation) by the `auth.session-purge` ShedLock job, daily 03:30 IST (3.6, OQ-65, ADR-069; TD-14 closed) |
 
 **Cookie attributes**
 

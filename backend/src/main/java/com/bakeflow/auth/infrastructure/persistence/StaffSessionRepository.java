@@ -54,4 +54,16 @@ public interface StaffSessionRepository extends Repository<StaffSession, Long> {
     @Query("select count(s) from StaffSession s where s.staffUser.id = :staffUserId and s.revokedAt is null"
             + " and s.expiresAt > :now")
     long countActive(@Param("staffUserId") long staffUserId, @Param("now") Instant now);
+
+    /** Purge (TD-14): sessions that ended (expired or revoked, whichever first) before {@code cutoff}, ascending. */
+    @Query(
+            value = "SELECT id FROM staff_session WHERE LEAST(expires_at, COALESCE(revoked_at, expires_at)) < :cutoff"
+                    + " ORDER BY id LIMIT :limit",
+            nativeQuery = true)
+    List<Long> findEndedBefore(@Param("cutoff") java.time.Instant cutoff, @Param("limit") int limit);
+
+    /** Purge (TD-14): deletes these sessions; their refresh tokens must be deleted first. */
+    @Modifying
+    @Query(value = "DELETE FROM staff_session WHERE id IN (:ids)", nativeQuery = true)
+    int deleteAllByIds(@Param("ids") java.util.Collection<Long> ids);
 }

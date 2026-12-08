@@ -119,6 +119,7 @@
 | `variantInfo(organizationId, variantId)` | `Optional<VariantInfo>`: `defaultShelfLifeHours`, `storageType`, `foodType`, names, `active` | inventory (3.4), production (3.7) |
 | `variantInfos(organizationId, Collection<Long> variantIds)` | `Map<Long, VariantInfo>` (unknown IDs left out): one look-up for lists | inventory views (3.4) |
 | `availableVariantIds(organizationId, branchId)` | `List<Long>`: variants switched on at the branch for POS or online (flags only) | inventory dev seeder (3.4), POS (3.8) |
+| `lowStockThresholds(organizationId, branchId)` | `Map<Long, Integer>`: thresholds > 0 of switched-on variants | inventory alerts (3.6) |
 | `standardCostAt(organizationId, variantId, Instant at)` | `Optional<BigDecimal>` | wastage (3.13), margins (3.12) |
 
 ## 10. Error Codes

@@ -31,6 +31,9 @@ public interface CatalogApi {
     /** IDs of the variants switched on at the branch for POS or online (availability flags only), ascending. */
     List<Long> availableVariantIds(long organizationId, long branchId);
 
+    /** Low-stock thresholds (> 0) of the variants switched on at the branch (FR-BR-12), by variant ID. */
+    Map<Long, Integer> lowStockThresholds(long organizationId, long branchId);
+
     /** Standard unit cost in force at {@code at} (wastage, margins); never sent to clients without the permission. */
     Optional<BigDecimal> standardCostAt(long organizationId, long variantId, Instant at);
 }

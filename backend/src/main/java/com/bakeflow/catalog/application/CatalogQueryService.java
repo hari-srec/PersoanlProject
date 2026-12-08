@@ -136,6 +136,15 @@ public class CatalogQueryService implements CatalogApi {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<Long, Integer> lowStockThresholds(long organizationId, long branchId) {
+        return availability.findAllByOrganizationIdAndBranchId(organizationId, branchId).stream()
+                .filter(a -> (a.isAvailablePos() || a.isAvailableOnline()) && a.getLowStockThreshold() > 0)
+                .collect(Collectors.toMap(
+                        BranchVariantAvailability::getVariantId, BranchVariantAvailability::getLowStockThreshold));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<BigDecimal> standardCostAt(long organizationId, long variantId, Instant at) {
         return costs.findInForceAt(organizationId, variantId, at).map(InstantPeriod::getAmount);
     }
